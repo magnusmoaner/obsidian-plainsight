@@ -76,5 +76,7 @@ describe("columns", () => {
     expect(unitFor(d("2026-11-20"), d("2026-11-25"))).toBe("day");
     expect(unitFor(d("2026-11-01"), d("2026-12-20"))).toBe("week");
     expect(unitFor(d("2026-11-01"), d("2027-04-01"))).toBe("month");
+    expect(unitFor(d("2026-11-01"), d("2028-10-31"))).toBe("month");
+    expect(unitFor(d("2026-11-01"), d("2029-03-01"))).toBe("year");
   });
 });

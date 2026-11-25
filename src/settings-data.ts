@@ -110,6 +110,8 @@ export interface WysiwygSettings {
   boardDoneCards: "done" | "bottom" | "stay";
   /** Done and cancelled cards are shown on a board's timeline. */
   boardTimelineDone: boolean;
+  /** The timeline's No date list is minimized while no card is without a date. */
+  boardTimelineMinimizeEmpty: boolean;
   /** Where a task goes when it's ticked in a note: the bottom of its task list, or nowhere. */
   noteDoneTasks: "bottom" | "stay";
   /** Page Preview when the mouse rests on a note card or a task. */
@@ -152,6 +154,7 @@ export const DEFAULT_SETTINGS: WysiwygSettings = {
   boardCardsInTasks: false,
   boardDoneCards: "stay",
   boardTimelineDone: false,
+  boardTimelineMinimizeEmpty: true,
   noteDoneTasks: "stay",
   hoverPreviews: true,
   listInsetTop: false,

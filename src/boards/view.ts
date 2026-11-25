@@ -296,6 +296,7 @@ export class BoardView extends MarkdownRenderChild {
           board,
           coloured: this.coloured,
           showDone: boardPages.timelineDone,
+          minimizeEmpty: boardPages.minimizeEmptyNoDate,
           format: this.format,
           write: (op) => this.write(op),
           viaTasks: this.viaTasks,

@@ -7,13 +7,14 @@ export const BOARD_VIEW = "plainsight-board";
 /**
  * Whether boards open on Plainsight's own page (the "Show boards" setting),
  * whether the Kanban plugin's boards count as boards (its own setting),
- * where a ticked card goes, and whether the timeline shows done cards.
+ * where a ticked card goes, whether the timeline shows done cards, and whether it minimizes an empty No date.
  */
-export const boardPages: { enabled: boolean; kanban: boolean; doneCards: "done" | "bottom" | "stay"; timelineDone: boolean } = {
+export const boardPages: { enabled: boolean; kanban: boolean; doneCards: "done" | "bottom" | "stay"; timelineDone: boolean; minimizeEmptyNoDate: boolean } = {
   enabled: true,
   kanban: true,
   doneCards: "stay",
   timelineDone: false,
+  minimizeEmptyNoDate: true,
 };
 /** Fired on the workspace when the board settings change, so open boards redraw. */
 export const BOARD_SETTINGS_EVENT = "plainsight:board-settings";

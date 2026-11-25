@@ -2376,6 +2376,8 @@
 /* A group is drawn as a list, but isn't one: nothing to drag or rename. */
 .psb-timeline .psb-lane-head,
 .psb-timeline .psb-lane-title { cursor: default; }
+.psb-timeline .psb-lane.is-collapsed .psb-lane-head,
+.psb-timeline .psb-lane.is-collapsed .psb-lane-title { cursor: pointer; }
 .psb-timeline .psb-lane.is-today .psb-lane-title { color: var(--text-accent); }
 .psb-timeline .psb-lane.is-drop-target {
   outline: 2px dashed var(--interactive-accent);
