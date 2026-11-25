@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { wysiwyg } from "../editor/extension";
-import { hiddenFields, tasksIn } from "../editor/tasks";
+import { deleteTaskChange, hiddenFields, statusChange, tasksIn } from "../editor/tasks";
+import { toggleTaskLine } from "../sidebar/core/tasks";
 
 const doc = "- [ ] Buy milk ⏫ 📅 2026-11-20\n- [ ] Next";
 const make = (text = doc) => EditorState.create({ doc: text, extensions: [wysiwyg()] });
@@ -105,5 +106,32 @@ describe("task fields in the editor", () => {
   test("a badge's own change goes through", () => {
     const s = make().update({ changes: { from: afterText, to: lineEnd, insert: " 🔽 📅 2026-11-20" }, userEvent: "plainsight.badge" }).state;
     expect(s.doc.line(1).text).toBe("- [ ] Buy milk 🔽 📅 2026-11-20");
+  });
+
+  test("deleting a task takes its indented lines and one line break", () => {
+    const text = "Intro\n- [ ] Pack\n  - [ ] Socks\n\n  more\n- [ ] Next";
+    const del = (t: string, line: number) => {
+      const s = make(t);
+      const { from, to } = deleteTaskChange(s, s.doc.line(line).from);
+      return t.slice(0, from) + t.slice(to);
+    };
+    expect(del(text, 2)).toBe("Intro\n- [ ] Next");
+    expect(del(text, 6)).toBe("Intro\n- [ ] Pack\n  - [ ] Socks\n\n  more");
+    expect(del("- [ ] Only", 1)).toBe("");
+  });
+
+  test("a task's status changes in one step, done and back through the toggle", () => {
+    const set = (line: string, next: string) => {
+      const s = make(line);
+      const c = statusChange(s, 0, next, (l) => toggleTaskLine(l)?.replace("[x] Pay", "[x] Pay ✅") ?? null);
+      return c ? c.insert : line;
+    };
+    expect(set("- [ ] Pay", "/")).toBe("- [/] Pay");
+    expect(set("- [/] Pay", " ")).toBe("- [ ] Pay");
+    expect(set("- [-] Pay", " ")).toBe("- [ ] Pay");
+    expect(set("- [ ] Pay", "x")).toBe("- [x] Pay ✅");
+    expect(set("- [x] Pay", " ")).toBe("- [ ] Pay");
+    expect(set("- [x] Pay", "-")).toBe("- [-] Pay");
+    expect(set("  - [ ] Pay", "-")).toBe("  - [-] Pay");
   });
 });

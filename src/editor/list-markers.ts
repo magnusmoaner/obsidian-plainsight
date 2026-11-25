@@ -1,15 +1,20 @@
 import { Range, RangeSet } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from "@codemirror/view";
-import { bulletMark, listTextStart, tasksIn } from "./tasks";
+import { bulletMark, listTextStart, tasksIn, toggleTaskAt } from "./tasks";
 
 /*
- * Live Preview shows a bullet's `- ` and a task's `- [ ]` as markdown
- * wherever a selection covers them. On those lines this draws them as
- * Obsidian does when they're not selected: the `list-bullet` class on the
- * bullet (Obsidian's CSS makes the dot) and Obsidian's checkbox markup.
+ * A task's checkbox is always drawn here, as Obsidian's checkbox markup (so
+ * themes style it), whatever is selected. It is inserted before the `[`, not
+ * over it: Live Preview's own checkbox replaces that text, and two widgets
+ * over one range leave Obsidian's behind in the page. CSS hides what Obsidian
+ * shows there instead (its checkbox, or `- [ ]` as markdown while selected).
+ * A bullet is left to Live Preview, which shows its `- ` as markdown wherever
+ * a selection covers it; on those lines the bullet gets back the
+ * `list-bullet` class, which Obsidian's CSS draws as the dot.
  */
 
 const bulletDot = Decoration.mark({ class: "list-bullet" });
+const taskLine = Decoration.line({ class: "cm-wys-task-line" });
 
 class CheckboxWidget extends WidgetType {
   constructor(readonly status: string) {
@@ -20,42 +25,51 @@ class CheckboxWidget extends WidgetType {
     return other.status === this.status;
   }
 
-  toDOM(): HTMLElement {
+  toDOM(view: EditorView): HTMLElement {
     const label = document.createElement("label");
-    label.className = "task-list-label cm-wys-marker-cover";
+    label.className = "task-list-label cm-wys-checkbox";
     const box = label.appendChild(document.createElement("input"));
     box.type = "checkbox";
     box.className = "task-list-item-checkbox";
     box.dataset.task = this.status;
     box.checked = this.status !== " ";
     box.tabIndex = -1;
+    label.addEventListener("mousedown", (evt) => evt.preventDefault());
+    label.addEventListener("click", (evt) => {
+      // Not on to the Tasks plugin's own click handler, which would tick it a second time.
+      evt.preventDefault();
+      evt.stopPropagation();
+      toggleTaskAt(view, view.posAtDOM(label));
+    });
     return label;
   }
 }
 
+
 function build(view: EditorView): DecorationSet {
-  if (!view.hasFocus) return Decoration.none; // Obsidian only shows the markdown in a focused editor
   const { state } = view;
   const out: Range<Decoration>[] = [];
-  let done = -1; // last line number covered
+  for (const vis of view.visibleRanges) {
+    for (const task of tasksIn(state, vis.from, vis.to)) {
+      out.push(taskLine.range(state.doc.lineAt(task.from).from));
+      out.push(Decoration.widget({ widget: new CheckboxWidget(task.status), side: -1 }).range(task.statusAt - 1));
+    }
+  }
+  // Obsidian only shows a bullet's markdown in a focused editor.
+  if (!view.hasFocus) return RangeSet.of(out, true);
+  let done = -1; // last line number looked at
   for (const vis of view.visibleRanges) {
     for (const sel of state.selection.ranges) {
       if (sel.empty || sel.to < vis.from || sel.from > vis.to) continue;
       const first = state.doc.lineAt(Math.max(sel.from, vis.from)).number;
       const last = state.doc.lineAt(Math.min(sel.to, vis.to)).number;
       for (let n = Math.max(first, done + 1); n <= last; n++) {
+        done = n;
         const line = state.doc.line(n);
         const start = listTextStart(state, line);
         if (start === null || sel.from > start || sel.to < line.from) continue;
-        done = n;
         const mark = bulletMark(state, line);
-        const task = tasksIn(state, line.from, line.to)[0];
-        if (task) {
-          const from = mark ? mark.from : task.statusAt - 1;
-          out.push(Decoration.replace({ widget: new CheckboxWidget(task.status) }).range(from, task.statusAt + 2));
-        } else if (mark) {
-          out.push(bulletDot.range(mark.from, mark.to));
-        }
+        if (mark && !tasksIn(state, line.from, line.to).length) out.push(bulletDot.range(mark.from, mark.to));
       }
     }
   }

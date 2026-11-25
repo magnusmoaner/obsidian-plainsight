@@ -8,13 +8,14 @@ import {
   normalizePath,
   Notice,
   Plugin,
+  setIcon,
   WorkspaceLeaf,
 } from "obsidian";
 import { CALLOUT_TYPES, calloutMenu } from "./editor/callout";
 import { linkOpener, linkResolver } from "./editor/link-facets";
 import { taskBadgeServices } from "./editor/tasks";
 import { localISODate } from "./sidebar/core/format";
-import { taskBadges } from "./sidebar/task-badges";
+import { taskBadges, taskMenu } from "./sidebar/task-badges";
 import { registerReadingTasks } from "./reading-tasks";
 import { enclosingLink, LinkInfo, rewriteLink } from "./editor/links";
 import {
@@ -34,7 +35,7 @@ import { taskDrop } from "./sidebar/task-drop";
 import { sinkDoneTasks } from "./sidebar/done-tasks";
 import { Indexer } from "./sidebar/indexer";
 import { SIDEBAR_VIEW, SidebarView } from "./sidebar/view";
-import { editLinkItem, readBookmarks, removeBookmark, tasksEditLine } from "./sidebar/internals";
+import { editLinkItem, readBookmarks, removeBookmark, tasksEditLine, tasksToggle } from "./sidebar/internals";
 import { LinkModal } from "./sidebar/modals";
 import { ViewStateStore } from "./sidebar/view-state-store";
 import {
@@ -193,6 +194,10 @@ export default class WysiwygPlugin extends Plugin {
       // Obsidian may put back sidebar tabs after Plainsight has loaded (a plugin reload does): close those too.
       this.registerEvent(this.app.workspace.on("layout-change", () => this.closeExtraSidebars()));
       void this.openSidebar();
+      // Live Preview keeps each list line's measured hanging indent; one taken
+      // before Plainsight's styles were in (its task checkbox beside
+      // Obsidian's) would stay too wide. css-change makes it measure again.
+      window.setTimeout(() => this.app.workspace.trigger("css-change"), 500);
     });
   }
 
@@ -590,6 +595,9 @@ export default class WysiwygPlugin extends Plugin {
         taskBadgeServices.of({
           render: (el, details, closed, edits) => taskBadges(el, details, closed, localISODate(), {}, { ...edits, app: this.app }),
           editLine: () => tasksEditLine(this.app),
+          toggleLine: (view, line) => tasksToggle(this.app, line, view.state.field(editorInfoField, false)?.file?.path ?? ""),
+          menu: taskMenu,
+          icon: setIcon,
         })
       );
     }

@@ -1,7 +1,7 @@
 import { folderNameError, setTextProperty } from "../sidebar/core/edits";
 import { localISODate } from "../sidebar/core/format";
 import { cardTitle, taskDetails } from "../sidebar/core/task-details";
-import { BadgeEdits, badge, taskBadges } from "../sidebar/task-badges";
+import { BadgeEdits, STATUSES, badge, taskBadges } from "../sidebar/task-badges";
 import { dragCopy, draggedTask, moveTaskOut, setDraggedTask } from "../drag";
 import { taskAsCard } from "../sidebar/core/task-move";
 import { matchTaskLine } from "../sidebar/core/tasks";
@@ -74,13 +74,6 @@ export interface BoardHost {
   onChange(listener: () => void): () => void;
 }
 
-/** Card statuses, as the Tasks plugin names them: character, label, icon. */
-const STATUSES = [
-  [" ", "Open", "circle"],
-  ["/", "In progress", "circle-dot"],
-  ["x", "Done", "check-circle-2"],
-  ["-", "Cancelled", "minus-circle"],
-] as const;
 
 /**
  * A Kanban board drawn inside a note. It reads the board file, writes each
@@ -552,7 +545,9 @@ export class BoardView extends MarkdownRenderChild {
 
     const more = el.createEl("button", { cls: "psb-icon clickable-icon", attr: { "aria-label": "Card actions" } });
     setIcon(more, "more-horizontal");
-    more.addEventListener("click", (evt) => this.cardMenu(evt, board, ref, () => this.editCardInput(content, card.text, ref)));
+    more.addEventListener("click", (evt) =>
+      this.cardMenu(evt, board, ref, () => this.editCardInput(content, card.text, ref), this.cardEdits(card.text, card.check, ref).inTasks)
+    );
 
     // A footer across the card, under the text and the menu button.
     const foot = el.createDiv("psb-card-foot");
@@ -696,9 +691,10 @@ export class BoardView extends MarkdownRenderChild {
 
   // ---- Menus ------------------------------------------------------------
 
-  private cardMenu(evt: MouseEvent, board: Board, ref: CardRef, edit: () => void): void {
+  private cardMenu(evt: MouseEvent, board: Board, ref: CardRef, edit: () => void, inTasks?: () => void): void {
     const menu = new Menu();
     menu.addItem((i) => i.setTitle("Edit").setIcon("pencil").onClick(edit));
+    if (inTasks) menu.addItem((i) => i.setTitle("Edit in Tasks…").setIcon("list-checks").onClick(inTasks));
     const current = (board.lanes[ref.lane].cards[ref.card].check ?? " ").toLowerCase();
     for (const [char, label, icon] of STATUSES) {
       if (char === current) continue;
