@@ -51,6 +51,31 @@ describe("task fields in the editor", () => {
     expect(s.selection.main.head).toBe(afterText);
   });
 
+  test("the caret never rests in the checkbox prefix", () => {
+    const s = make("- [ ] Buy milk");
+    expect(s.update({ selection: EditorSelection.cursor(0) }).state.selection.main.head).toBe(6);
+    expect(s.update({ selection: EditorSelection.cursor(5) }).state.selection.main.head).toBe(6);
+  });
+
+  test("left from a task's text goes to the line above", () => {
+    const next = doc.indexOf("Next");
+    const s = make().update({ selection: EditorSelection.cursor(next) }).state;
+    expect(s.update({ selection: EditorSelection.cursor(next - 1) }).state.selection.main.head).toBe(afterText);
+  });
+
+  test("right from the end of a task's text goes to the next line's text", () => {
+    const s = make().update({ selection: EditorSelection.cursor(afterText) }).state;
+    expect(s.update({ selection: EditorSelection.cursor(lineEnd), userEvent: "select" }).state.selection.main.head).toBe(doc.indexOf("Next"));
+  });
+
+  test("the caret never rests in a bullet's marker, and left goes to the line above", () => {
+    const s = make("Intro\n  - Buy milk");
+    const text = s.doc.toString().indexOf("Buy");
+    expect(s.update({ selection: EditorSelection.cursor(6) }).state.selection.main.head).toBe(text);
+    const at = s.update({ selection: EditorSelection.cursor(text) }).state;
+    expect(at.update({ selection: EditorSelection.cursor(text - 1) }).state.selection.main.head).toBe(5);
+  });
+
   test("a tag being typed stays text until the caret moves on", () => {
     let s = make("- [ ] Buy milk");
     const end = s.doc.length;

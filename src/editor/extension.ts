@@ -12,6 +12,7 @@ import { wysiwygKeymap } from "./edit-semantics";
 import { linkOpener } from "./link-facets";
 import { enclosingLink } from "./links";
 import { taskFieldExtensions, typingAt } from "./tasks";
+import { listMarkerCover } from "./list-markers";
 
 class WysiwygView {
   decorations: DecorationSet = Decoration.none;
@@ -87,5 +88,5 @@ const linkClicks = Prec.highest(
 export function wysiwyg(): Extension {
   // Returned as a flat array: CM6 deduplicates the StateField/keymap when the
   // host app also adds markdownTree explicitly.
-  return [markdownTree, ...taskFieldExtensions(), decorationPlugin, wysiwygKeymap, linkClicks];
+  return [markdownTree, ...taskFieldExtensions(), decorationPlugin, listMarkerCover, wysiwygKeymap, linkClicks];
 }

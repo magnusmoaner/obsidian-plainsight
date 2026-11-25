@@ -1,4 +1,4 @@
-import { Annotation, EditorSelection, EditorState, Facet, Prec, StateField, Transaction, TransactionSpec } from "@codemirror/state";
+import { Annotation, EditorSelection, EditorState, Facet, Line, Prec, StateField, Transaction, TransactionSpec } from "@codemirror/state";
 import { EditorView, WidgetType, keymap } from "@codemirror/view";
 import type { TaskDetails } from "../sidebar/core/task-details";
 import { Span, taskFields } from "../sidebar/core/task-fields";
@@ -143,7 +143,51 @@ const caretBeforeFields = EditorState.transactionFilter.of((tr) => {
   const lineEnd = state.doc.lineAt(head).to;
   const span = hiddenOnLine(state, head).find((s) => (head > s.from && head < s.to) || (head === s.to && s.to === lineEnd));
   if (!span || span.from === head) return tr;
-  return [tr, { selection: EditorSelection.cursor(span.from), sequential: true }];
+  // Right from the end of the text goes on to the next line, as if the fields weren't there.
+  const line = state.doc.lineAt(head);
+  const rightOut = !tr.docChanged && !tr.isUserEvent("select.pointer") && tr.startState.selection.main.head === span.from && line.number < state.doc.lines;
+  const next = rightOut ? state.doc.line(line.number + 1) : null;
+  return [tr, { selection: EditorSelection.cursor(next ? (listTextStart(state, next) ?? next.from) : span.from), sequential: true }];
+});
+
+/** Where a bullet or task line's text starts, past its `- ` or `- [ ] `; null on other lines. */
+export function listTextStart(state: EditorState, line: Line): number | null {
+  const task = tasksIn(state, line.from, line.to)[0];
+  if (task) return task.from;
+  const mark = bulletMark(state, line);
+  return mark ? Math.min(mark.to + 1, line.to) : null;
+}
+
+/** The line's bullet mark (`-`, `*` or `+`), if it has one. */
+export function bulletMark(state: EditorState, line: Line): Span | null {
+  let mark: Span | null = null;
+  treeOf(state).iterate({
+    from: line.from,
+    to: line.to,
+    enter(node) {
+      if (node.name === "ListMark" && node.from >= line.from && /^[-*+]$/.test(state.doc.sliceString(node.from, node.to))) {
+        mark = { from: node.from, to: node.to };
+      }
+    },
+  });
+  return mark;
+}
+
+/**
+ * The caret never rests in a bullet's `- ` or a task's `- [ ] `, where
+ * Obsidian would show its markdown. Left from the text goes on to the line
+ * above; any other move into it lands at the start of the text.
+ */
+const caretAfterMarker = EditorState.transactionFilter.of((tr) => {
+  if (tr.docChanged || !tr.selection) return tr;
+  const sel = tr.newSelection;
+  if (sel.ranges.length > 1 || !sel.main.empty) return tr;
+  const head = sel.main.head;
+  const line = tr.state.doc.lineAt(head);
+  const start = listTextStart(tr.state, line);
+  if (start === null || head >= start) return tr;
+  const leftOut = tr.startState.selection.main.head === start && line.number > 1;
+  return [tr, { selection: EditorSelection.cursor(leftOut ? line.from - 1 : start), sequential: true }];
 });
 
 /** Enter right after the text starts the next line after the fields, so they stay with their task. */
@@ -237,5 +281,5 @@ export class TaskBadgesWidget extends WidgetType {
 }
 
 export function taskFieldExtensions() {
-  return [typingAt, guardFields, caretBeforeFields, enterPastFields];
+  return [typingAt, guardFields, caretBeforeFields, caretAfterMarker, enterPastFields];
 }
