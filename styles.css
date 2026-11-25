@@ -2435,3 +2435,8 @@
 }
 .psb-tl-item[data-colour] .psb-tl-list { background: rgba(var(--psb-lane-rgb), 0.22); }
 .psb-tl-empty { color: var(--text-muted); }
+
+/* The checkbox drawn over a selected task's markdown: a click goes to the line, which ends the selection. */
+.cm-wys-marker-cover {
+  pointer-events: none;
+}
