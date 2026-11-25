@@ -6,7 +6,7 @@ import { taskAsCard } from "../sidebar/core/task-move";
 import { matchTaskLine } from "../sidebar/core/tasks";
 import { openDatePicker } from "../sidebar/date-picker";
 import { dragAction, startBoardDrag } from "../sidebar/internals";
-import { Board, CardRef, editCard, insertCard, isDone, LaneRef, TasksToggle } from "./board";
+import { Board, CardRef, editCard, insertCard, isDone, LaneRef, noDateSettings, setNoDate, TasksToggle } from "./board";
 import { bucketAt, dayNumber, isoDay, moveCardDates, Placement, placeCard, timelineDay, Unit, unitFor } from "./timeline";
 
 /** What the timeline keeps between redraws of its board. */
@@ -33,6 +33,8 @@ export interface TimelineHost {
   coloured: boolean;
   /** Done and cancelled cards are shown, on the day they were finished. */
   showDone: boolean;
+  /** No date is minimized while it has no cards. */
+  minimizeEmpty: boolean;
   /** The format new task fields are written in. */
   format: TaskFormat;
   write(op: (text: string) => string): Promise<boolean>;
@@ -109,6 +111,7 @@ export function renderTimeline(parent: HTMLElement, host: TimelineHost, state: T
     // Always there, empty too: dropping a card here takes its due date away.
     const undated = list(scroll, "No date", marks.filter((m) => m.day === null && !m.finished));
     undated.addClass("is-undated");
+    minimizable(undated, !undated.querySelector(".psb-tl-item"));
     dropTarget(undated, null, "Remove the due date");
     // Time with no cards (before the first group, between two, after the last): a narrow strip to drop a card on and pick a date in it.
     const all = [...groups.values()];
@@ -142,6 +145,37 @@ export function renderTimeline(parent: HTMLElement, host: TimelineHost, state: T
     const cards = lane.createDiv("psb-cards");
     for (const m of ms) cardEl(cards, m);
     return lane;
+  }
+
+  /**
+   * No date can be minimized, as a list on the board can: a narrow strip that
+   * opens again on a click, kept in the board's file. An `empty` one is a
+   * strip too when the board says so (its ⋯ menu), else when the setting
+   * does; a click on that strip shows the menu, to change it.
+   */
+  function minimizable(lane: HTMLElement, empty: boolean): void {
+    const head = lane.querySelector<HTMLElement>(".psb-lane-head")!;
+    const saved = noDateSettings(host.lines.join("\n"));
+    const minimizeEmpty = saved.minimizeEmpty ?? host.minimizeEmpty;
+    const set = (key: "minimized" | "minimizeEmpty", value: boolean) => void host.write((t) => setNoDate(t, key, value));
+    const menu = (evt: MouseEvent) => {
+      const menu = new Menu();
+      // Shown on the strip of an empty No date, it's minimized already.
+      menu.addItem((i) => i.setTitle("Minimize").setChecked(saved.minimized).setDisabled(empty && minimizeEmpty).onClick(() => set("minimized", !saved.minimized)));
+      menu.addItem((i) => i.setTitle("Minimize when empty").setChecked(minimizeEmpty).onClick(() => set("minimizeEmpty", !minimizeEmpty)));
+      menu.showAtMouseEvent(evt);
+    };
+    const strip = (label: string, click: (evt: MouseEvent) => void) => {
+      lane.addClass("is-collapsed");
+      head.setAttrs({ role: "button", tabindex: "0", "aria-label": label });
+      head.addEventListener("click", click);
+      head.addEventListener("keydown", (evt) => evt.key === "Enter" && head.click());
+    };
+    if (empty && minimizeEmpty) return strip("No date: every card has a date", menu);
+    if (saved.minimized) return strip("Open the list No date", () => set("minimized", false));
+    const more = head.createEl("button", { cls: "psb-icon clickable-icon", attr: { "aria-label": "List actions" } });
+    setIcon(more, "more-horizontal");
+    more.addEventListener("click", menu);
   }
 
   /** A card as on the board, with the name of its list along its foot, in that list's colour. */

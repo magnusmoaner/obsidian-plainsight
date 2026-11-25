@@ -76,8 +76,8 @@ export function bucketAt(unit: Unit, day: number): { start: number; end: number 
   return { start: dayNumber(`${iso.slice(0, 7)}-01`), end: dayNumber(next) - 1 };
 }
 
-/** The group size a board's dates read best in: days for a week or so, weeks for a few months, months beyond. */
+/** The group size a board's dates read best in: days for a week or so, weeks for a few months, months for up to two years, years beyond. */
 export function unitFor(from: number, to: number): Unit {
   const days = to - from + 1;
-  return days <= 7 ? "day" : days <= 84 ? "week" : "month";
+  return days <= 7 ? "day" : days <= 84 ? "week" : days <= 731 ? "month" : "year";
 }

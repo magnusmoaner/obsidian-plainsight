@@ -22,6 +22,7 @@ describe("parseSettings", () => {
       boardCardsInTasks: true,
       boardDoneCards: "done",
       boardTimelineDone: true,
+      boardTimelineMinimizeEmpty: false,
       noteDoneTasks: "bottom",
       hoverPreviews: false,
       listInsetTop: true,

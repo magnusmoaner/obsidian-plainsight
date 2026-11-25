@@ -340,6 +340,7 @@ export default class WysiwygPlugin extends Plugin {
     boardPages.kanban = this.settings.kanbanBoards;
     boardPages.doneCards = this.settings.boardDoneCards;
     boardPages.timelineDone = this.settings.boardTimelineDone;
+    boardPages.minimizeEmptyNoDate = this.settings.boardTimelineMinimizeEmpty;
     this.app.workspace.trigger(BOARD_SETTINGS_EVENT);
     // Read by the boards' styles.
     // shortcut: set on the main window only; a board in a pop-out window keeps the default width until boards there need it.
@@ -369,7 +370,7 @@ export default class WysiwygPlugin extends Plugin {
     // Which boards are on changes what every board file is: read them all again.
     const boardKinds = ["boards", "kanbanBoards", "taskListBoards"] as const;
     const boardsChanged = boardKinds.some((key) => before[key] !== now[key]);
-    if (boardsChanged || before.boardListMinWidth !== now.boardListMinWidth || before.boardDoneCards !== now.boardDoneCards || before.boardTimelineDone !== now.boardTimelineDone) this.applyBoardPages();
+    if (boardsChanged || before.boardListMinWidth !== now.boardListMinWidth || before.boardDoneCards !== now.boardDoneCards || before.boardTimelineDone !== now.boardTimelineDone || before.boardTimelineMinimizeEmpty !== now.boardTimelineMinimizeEmpty) this.applyBoardPages();
     if (boardsChanged) void this.indexer.build();
     if (
       boardsChanged ||

@@ -179,6 +179,7 @@ export class WysiwygSettingTab extends PluginSettingTab {
           )
       );
       this.toggle(boards, "boardTimelineDone", "Done cards on the timeline", "Done and cancelled cards are shown on a board's timeline, on the day they were finished.");
+      this.toggle(boards, "boardTimelineMinimizeEmpty", "Minimize an empty No date", "On a board's timeline, the No date list is minimized while every card has a date. A board can choose otherwise in No date's ⋯ menu.");
       // From the templates folder, when the Templates core plugin has one; else any note.
       const folder = templateOptions(this.app).folder;
       const isTemplate = (file: unknown): file is TFile =>

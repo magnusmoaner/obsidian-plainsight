@@ -438,6 +438,24 @@ export function setLaneCollapsed(text: string, ref: LaneRef, collapsed: boolean)
   });
 }
 
+/** How a board's timeline shows its No date list, kept in the settings block. */
+const NO_DATE_KEYS = { minimized: "plainsight-no-date-minimized", minimizeEmpty: "plainsight-no-date-minimize-empty" } as const;
+/** No date is `minimized`; `minimizeEmpty` is the board's own choice for an empty one, null to follow the setting. */
+export function noDateSettings(text: string): { minimized: boolean; minimizeEmpty: boolean | null } {
+  const data = readSettings(text.split(/\r?\n/))?.data ?? {};
+  const empty = data[NO_DATE_KEYS.minimizeEmpty];
+  return { minimized: data[NO_DATE_KEYS.minimized] === true, minimizeEmpty: typeof empty === "boolean" ? empty : null };
+}
+/** Store one of noDateSettings; null (or false, for minimized) takes it away. */
+export function setNoDate(text: string, key: keyof typeof NO_DATE_KEYS, value: boolean | null): string {
+  return edit(text, (lines) =>
+    writeSettings(lines, (data) => {
+      if (value === null || (key === "minimized" && !value)) delete data[NO_DATE_KEYS[key]];
+      else data[NO_DATE_KEYS[key]] = value;
+    })
+  );
+}
+
 /** Give a list one of LIST_COLOURS, or null to take its colour away. */
 export function setLaneColour(text: string, ref: LaneRef, colour: string | null): string {
   return edit(text, (lines, board) => {

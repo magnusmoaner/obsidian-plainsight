@@ -24,6 +24,8 @@ import {
   setCardStatus,
   setLaneCollapsed,
   setLaneColour,
+  noDateSettings,
+  setNoDate,
   setLaneStatus,
   settleDoneCard,
   StaleBoardError,
@@ -436,6 +438,26 @@ describe("through the Tasks plugin", () => {
 
   test("without the Tasks plugin a card is just ticked", () => {
     expect(shape(toggleCard(BOARD, cardRef(BOARD, 0, 0), () => null))[0][1]).toBe("[x] Buy paint @{2026-01-31}");
+  });
+});
+
+describe("the timeline's No date list", () => {
+  test("is minimized in the settings block, and opened again", () => {
+    const small = setNoDate(BOARD, "minimized", true);
+    expect(small).toContain('"plainsight-no-date-minimized":true');
+    expect(noDateSettings(small).minimized).toBe(true);
+    expect(noDateSettings(BOARD)).toEqual({ minimized: false, minimizeEmpty: null });
+    expect(setNoDate(small, "minimized", null)).toBe(BOARD);
+  });
+
+  test("a board can minimize it when empty, or not, whatever the setting says", () => {
+    const on = setNoDate(BOARD, "minimizeEmpty", true);
+    expect(noDateSettings(on).minimizeEmpty).toBe(true);
+    const off = setNoDate(on, "minimizeEmpty", false);
+    expect(off).toContain('"plainsight-no-date-minimize-empty":false');
+    expect(noDateSettings(off).minimizeEmpty).toBe(false);
+    // null: back to the setting.
+    expect(setNoDate(off, "minimizeEmpty", null)).toBe(BOARD);
   });
 });
 
