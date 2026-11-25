@@ -22,7 +22,7 @@ const LIST_ITEM = /^[ \t]*(?:[-*+]|\d+[.)])\s/;
  * One past the last line of the task that starts on `line`: its indented
  * lines go with it, and so do blank lines with more of it after them.
  */
-function blockEnd(lines: string[], line: number): number {
+export function blockEnd(lines: string[], line: number): number {
   const own = indentOf(lines[line]).length;
   let end = line + 1;
   for (let i = end; i < lines.length; i++) {

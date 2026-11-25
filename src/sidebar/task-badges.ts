@@ -6,6 +6,7 @@ import { openDatePicker } from "./date-picker";
 import { tasksFormat } from "./internals";
 import { TagModal } from "./modals";
 import { PRIORITIES, RECURRENCES, duePresets } from "./core/task-line";
+import type { TaskMenuActions } from "../editor/tasks";
 
 /** One badge: an optional icon, a text, and a longer label for the tooltip. */
 export function badge(parent: HTMLElement, icon: string | null, text: string, label: string | null, cls = ""): HTMLElement {
@@ -198,4 +199,26 @@ function inTasksItem(menu: Menu, edits: BadgeEdits): void {
   if (!edits.inTasks) return;
   menu.addSeparator();
   menu.addItem((i) => i.setTitle("Edit in Tasks…").setIcon("pencil").onClick(() => edits.inTasks!()));
+}
+
+/** Task statuses, as the Tasks plugin names them: character, label, icon. */
+export const STATUSES = [
+  [" ", "Open", "circle"],
+  ["/", "In progress", "circle-dot"],
+  ["x", "Done", "check-circle-2"],
+  ["-", "Cancelled", "minus-circle"],
+] as const;
+
+/** A task's ⋯ menu in a note, like a board card's: Edit in Tasks, its other statuses, Delete. */
+export function taskMenu(anchor: HTMLElement, actions: TaskMenuActions): void {
+  const menu = new Menu();
+  if (actions.inTasks) menu.addItem((i) => i.setTitle("Edit in Tasks…").setIcon("list-checks").onClick(() => actions.inTasks!()));
+  const current = actions.status.toLowerCase();
+  for (const [char, label, icon] of STATUSES) {
+    if (char === current) continue;
+    menu.addItem((i) => i.setTitle(`Mark as ${label.toLowerCase()}`).setIcon(icon).onClick(() => actions.setStatus(char)));
+  }
+  menu.addSeparator();
+  menu.addItem((i) => i.setTitle("Delete task").setIcon("trash-2").setWarning(true).onClick(() => actions.remove()));
+  showUnder(menu, anchor);
 }

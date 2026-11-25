@@ -3,7 +3,7 @@ import { Decoration, DecorationSet, WidgetType } from "@codemirror/view";
 import { CalloutIconWidget } from "./callout";
 import { linkResolver } from "./link-facets";
 import { taskFields } from "../sidebar/core/task-fields";
-import { TaskBadgesWidget, tasksIn, typingAt } from "./tasks";
+import { TaskBadgesWidget, TaskMenuWidget, taskBadgeServices, tasksIn, typingAt } from "./tasks";
 import { LinkInfo, linksIn } from "./links";
 import {
   InlineMarkType,
@@ -155,6 +155,9 @@ export function buildDecorations(
     const text = state.doc.sliceString(task.from, task.to);
     const cursor = typing !== null && typing >= task.from && typing <= task.to ? typing - task.from : -1;
     const { hidden, details } = taskFields(text, cursor);
+    if (state.facet(taskBadgeServices)?.menu) {
+      all.push(Decoration.widget({ widget: new TaskMenuWidget(), side: -1 }).range(hidden.length ? task.from + hidden[0].from : task.to));
+    }
     if (!hidden.length) continue;
     for (const s of hidden) delims.push({ from: task.from + s.from, to: task.from + s.to });
     const widget = new TaskBadgesWidget(`${task.status}\u0000${text}\u0000${cursor}`, details, task.status);

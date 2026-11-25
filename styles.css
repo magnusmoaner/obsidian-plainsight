@@ -2438,7 +2438,39 @@
 .psb-tl-item[data-colour] .psb-tl-list { background: rgba(var(--psb-lane-rgb), 0.22); }
 .psb-tl-empty { color: var(--text-muted); }
 
-/* The checkbox drawn over a selected task's markdown: a click goes to the line, which ends the selection. */
-.cm-wys-marker-cover {
-  pointer-events: none;
+/* A task's checkbox in a note is Plainsight's (list-markers.ts): what Obsidian
+   draws for the marker is hidden, its checkbox or, while selected, `- [ ]`. */
+.cm-wys-task-line .task-list-label:not(.cm-wys-checkbox),
+.cm-wys-task-line :is(.cm-formatting-list, .cm-formatting-task) {
+  display: none;
+}
+
+/* A task's ⋯ in a note: its menu (Edit in Tasks, statuses, Delete), in the
+   margin right of the text, like the drag handle on the left; the board
+   card's button, shown while the task's line is hovered. */
+.cm-line button.cm-wys-task-menu.cm-wys-task-menu.clickable-icon {
+  position: absolute;
+  /* The text's line height, so 1lh centres it on the first line. */
+  font-size: inherit;
+  line-height: inherit;
+  top: calc((1lh - 20px) / 2);
+  inset-inline-end: -28px;
+  height: auto;
+  padding: 2px;
+  background: none;
+  box-shadow: none;
+  color: var(--text-faint);
+  text-indent: 0;
+  opacity: 0;
+}
+.cm-line button.cm-wys-task-menu svg {
+  width: 16px;
+  height: 16px;
+}
+.cm-wys-task-line:hover button.cm-wys-task-menu.clickable-icon {
+  opacity: 1;
+}
+.cm-line button.cm-wys-task-menu.clickable-icon:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
 }

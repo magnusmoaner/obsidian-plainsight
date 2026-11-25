@@ -2,6 +2,8 @@ import { Annotation, EditorSelection, EditorState, Facet, Line, Prec, StateField
 import { EditorView, WidgetType, keymap } from "@codemirror/view";
 import type { TaskDetails } from "../sidebar/core/task-details";
 import { Span, taskFields } from "../sidebar/core/task-fields";
+import { blockEnd } from "../sidebar/core/task-move";
+import { toggleTaskLine } from "../sidebar/core/tasks";
 import { treeOf } from "./parser";
 
 /*
@@ -219,10 +221,119 @@ export interface TaskBadgeEdits {
 export interface TaskBadgeServices {
   render(parent: HTMLElement, details: TaskDetails, closed: boolean, edits: TaskBadgeEdits): void;
   editLine: (() => ((line: string) => Promise<string>) | null) | null;
+  /** A task line ticked or unticked through the Tasks plugin (several lines for a repeating task); null without it. */
+  toggleLine?(view: EditorView, line: string): string | null;
+  /** The ⋯ menu after a task's text. */
+  menu?(anchor: HTMLElement, actions: TaskMenuActions): void;
+  /** Draws one of Obsidian's icons in `el`. */
+  icon?(el: HTMLElement, name: string): void;
+}
+
+/** What a task's ⋯ menu can do. */
+export interface TaskMenuActions {
+  status: string;
+  setStatus(status: string): void;
+  inTasks?: () => void;
+  remove(): void;
+}
+
+/** Tick or untick the task on `pos`'s line, through the Tasks plugin when it's there. */
+export function toggleTaskAt(view: EditorView, pos: number): void {
+  const line = view.state.doc.lineAt(pos);
+  const next = lineToggle(view)(line.text);
+  if (next !== null && next !== line.text) view.dispatch({ changes: { from: line.from, to: line.to, insert: next }, userEvent: "input.toggle" });
+}
+
+const lineToggle = (view: EditorView) => (line: string) =>
+  view.state.facet(taskBadgeServices)?.toggleLine?.(view, line) ?? toggleTaskLine(line);
+
+/**
+ * The change that gives the task on `pos`'s line the status `next`, in one
+ * step. Done, and open again from done, go through `toggle` (the Tasks
+ * plugin's: done date, a repeating task's next round); the rest only change
+ * the status character.
+ */
+export function statusChange(
+  state: EditorState,
+  pos: number,
+  next: string,
+  toggle: (line: string) => string | null
+): { from: number; to: number; insert: string } | null {
+  const line = state.doc.lineAt(pos);
+  const status = /^\s*(?:[-*+]|\d+[.)]) \[(.)\]/.exec(line.text)?.[1];
+  if (status === undefined || status === next) return null;
+  let text = line.text;
+  if (next === "x" || /[xX]/.test(status)) text = toggle(text) ?? text;
+  // After ticking done, a repeating task's line may now be its next round: leave it to Tasks.
+  if (next !== "x") text = text.replace(/^(\s*(?:[-*+]|\d+[.)]) \[).(\])/, `$1${next}$2`);
+  return text === line.text ? null : { from: line.from, to: line.to, insert: text };
 }
 export const taskBadgeServices = Facet.define<TaskBadgeServices, TaskBadgeServices | null>({
   combine: (values) => values[0] ?? null,
 });
+
+/** Opens Tasks' Edit dialog on the task line `el` sits on; undefined without Tasks. */
+function inTasks(view: EditorView, el: HTMLElement): (() => void) | undefined {
+  const editLine = view.state.facet(taskBadgeServices)?.editLine?.();
+  if (!editLine) return undefined;
+  return () => {
+    const line = view.state.doc.lineAt(view.posAtDOM(el));
+    const before = line.text;
+    void editLine(before).then((after) => {
+      // Only if the line is still what Tasks was given.
+      if (after === before || view.state.doc.sliceString(line.from, line.to) !== before) return;
+      view.dispatch({ changes: { from: line.from, to: line.to, insert: after }, userEvent: "plainsight.badge" });
+    });
+  };
+}
+
+/** Deleting the task on `pos`'s line: the line, the lines indented under it, and one line break. */
+export function deleteTaskChange(state: EditorState, pos: number): { from: number; to: number } {
+  const doc = state.doc;
+  const first = doc.lineAt(pos);
+  const lines = doc.sliceString(first.from).split("\n");
+  const last = doc.line(first.number + blockEnd(lines, 0) - 1);
+  if (last.number < doc.lines) return { from: first.from, to: last.to + 1 };
+  return { from: Math.max(0, first.from - 1), to: last.to };
+}
+
+/** A task's ⋯ button, in the margin right of its text while the line is hovered. */
+export class TaskMenuWidget extends WidgetType {
+  eq(): boolean {
+    return true;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    // Like a board card's: Obsidian's icon button with its ⋯ icon.
+    const el = document.createElement("button");
+    el.className = "cm-wys-task-menu clickable-icon";
+    el.setAttribute("aria-label", "Task actions");
+    const icon = view.state.facet(taskBadgeServices)?.icon;
+    if (icon) icon(el, "more-horizontal");
+    else el.textContent = "⋯";
+    // Kept from the editor and the page, or the menu would close on the click that opened it.
+    el.addEventListener("mousedown", (evt) => {
+      evt.preventDefault();
+      evt.stopPropagation();
+    });
+    el.addEventListener("click", (evt) => {
+      evt.preventDefault();
+      evt.stopPropagation();
+      const line = view.state.doc.lineAt(view.posAtDOM(el));
+      const status = tasksIn(view.state, line.from, line.to)[0]?.status ?? " ";
+      view.state.facet(taskBadgeServices)?.menu?.(el, {
+        status,
+        setStatus: (next) => {
+          const change = statusChange(view.state, view.posAtDOM(el), next, lineToggle(view));
+          if (change) view.dispatch({ changes: change, userEvent: "plainsight.badge" });
+        },
+        inTasks: inTasks(view, el),
+        remove: () => view.dispatch({ changes: deleteTaskChange(view.state, view.posAtDOM(el)), userEvent: "plainsight.delete" }),
+      });
+    });
+    return el;
+  }
+}
 
 /** The badge row under a task's text: a widget at the end of its line, on a row of its own by CSS. */
 export class TaskBadgesWidget extends WidgetType {
@@ -244,7 +355,6 @@ export class TaskBadgesWidget extends WidgetType {
       const line = view.state.doc.lineAt(view.posAtDOM(el));
       return { line, task: tasksIn(view.state, line.from, line.to)[0] };
     };
-    const editLine = services.editLine?.();
     services.render(el, this.details, /[xX-]/.test(this.status), {
       status: this.status,
       setStatus: (status) => {
@@ -258,17 +368,7 @@ export class TaskBadgesWidget extends WidgetType {
         const next = edit(text);
         if (next !== text) view.dispatch({ changes: { from: t.from, to: t.to, insert: next }, userEvent: "plainsight.badge" });
       },
-      inTasks: editLine
-        ? () => {
-            const { line } = task();
-            const before = line.text;
-            void editLine(before).then((after) => {
-              // Only if the line is still what Tasks was given.
-              if (after === before || view.state.doc.sliceString(line.from, line.to) !== before) return;
-              view.dispatch({ changes: { from: line.from, to: line.to, insert: after }, userEvent: "plainsight.badge" });
-            });
-          }
-        : undefined,
+      inTasks: inTasks(view, el),
     });
     if (!el.childElementCount) el.classList.add("is-empty");
     if (/[xX-]/.test(this.status)) el.classList.add("is-closed");
