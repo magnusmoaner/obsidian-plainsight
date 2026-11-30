@@ -11,6 +11,8 @@ import {
   embedBlock,
   embedTarget,
   embedView,
+  readView,
+  viewWord,
   setEmbedView,
   insertCard,
   LaneRef,
@@ -337,14 +339,21 @@ describe("embed blocks", () => {
     expect(embedTarget(embedBlock("Plan board").split("\n")[1])).toBe("Plan board");
   });
 
-  test("a block's view: a board, or a timeline grouped by days, weeks, months, or as suits it", () => {
-    expect(embedView("board: [[Plan]]")).toEqual({ mode: "board", zoom: null });
+  test("an embed block's view, and the board's own", () => {
+    // No line: the embed shows the board as the board itself is set to.
+    expect(embedView("board: [[Plan]]")).toBeUndefined();
+    expect(embedView("board: [[Plan]]\nview: board")).toEqual({ mode: "board", zoom: null });
     expect(embedView("board: [[Plan]]\nview: timeline")).toEqual({ mode: "timeline", zoom: null });
     expect(embedView("board: [[Plan]]\nview: Weeks")).toEqual({ mode: "timeline", zoom: "week" });
     expect(embedView("view: days\nboard: [[Plan]]")).toEqual({ mode: "timeline", zoom: "day" });
     expect(embedView("view: months")).toEqual({ mode: "timeline", zoom: "month" });
     expect(embedView("view: years")).toEqual({ mode: "timeline", zoom: "year" });
-    expect(embedView("view: decades")).toEqual({ mode: "board", zoom: null });
+    expect(embedView("view: decades")).toBeUndefined();
+    // The board's property, as its properties are read.
+    expect(readView("years")).toEqual({ mode: "timeline", zoom: "year" });
+    expect(readView(undefined)).toBeUndefined();
+    expect(readView(3)).toBeUndefined();
+    for (const word of ["board", "timeline", "days", "weeks", "months", "years"] as const) expect(viewWord(readView(word)!)).toBe(word);
   });
 
   test("the view picked on an embed is written into its block", () => {
@@ -352,10 +361,9 @@ describe("embed blocks", () => {
     expect(setEmbedView("board: [[Plan]]", "days")).toBe("board: [[Plan]]\nview: days");
     // An existing view line is changed where it is.
     expect(setEmbedView("view: timeline\nboard: [[Plan]]\n", "months")).toBe("view: months\nboard: [[Plan]]\n");
-    // Board is the default: the line goes.
-    expect(setEmbedView("board: [[Plan]]\nview: Weeks\n", null)).toBe("board: [[Plan]]\n");
-    expect(setEmbedView("view: days\nboard: [[Plan]]", null)).toBe("board: [[Plan]]");
-    expect(setEmbedView("board: [[Plan]]\n", null)).toBe("board: [[Plan]]\n");
+    expect(setEmbedView("board: [[Plan]]\nview: years\n", "timeline")).toBe("board: [[Plan]]\nview: timeline\n");
+    // Board is written too: it overrides the board's own view.
+    expect(setEmbedView("board: [[Plan]]\nview: Weeks\n", "board")).toBe("board: [[Plan]]\nview: board\n");
   });
 
   test("a board is embedded at the end of a note, after a blank line", () => {

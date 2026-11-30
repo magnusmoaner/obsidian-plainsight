@@ -515,18 +515,29 @@ export function embedTarget(source: string): string | null {
   return match ? (match[1] ?? match[2]).trim() : null;
 }
 
-/** How an embed block shows its board: `view: days`, `weeks`, `months` or `years` on a timeline grouped so, `view: timeline` grouped as suits its dates, else as a board. */
-export function embedView(source: string): { mode: "board" | "timeline"; zoom: Unit | null } {
-  const view = /^view\s*:\s*(timeline|days|weeks|months|years)\s*$/im.exec(source)?.[1].toLowerCase();
-  if (!view) return { mode: "board", zoom: null };
-  const zoom = view === "days" ? "day" : view === "weeks" ? "week" : view === "months" ? "month" : view === "years" ? "year" : null;
-  return { mode: "timeline", zoom };
+/** How a board is shown, as written after `view:`. */
+export type ViewWord = "board" | "timeline" | `${Unit}s`;
+export type View = { mode: "board" | "timeline"; zoom: Unit | null };
+
+const ZOOMS: Record<string, Unit> = { days: "day", weeks: "week", months: "month", years: "year" };
+
+/** The view a `view:` word names: `board`; `timeline`, grouped as suits its dates; or `days`, `weeks`, `months` or `years`. Undefined for none, or a word not known. */
+export function readView(word: unknown): View | undefined {
+  const w = typeof word === "string" ? word.trim().toLowerCase() : "";
+  if (w === "board") return { mode: "board", zoom: null };
+  if (w === "timeline") return { mode: "timeline", zoom: null };
+  return ZOOMS[w] ? { mode: "timeline", zoom: ZOOMS[w] } : undefined;
 }
 
-/** An embed block's text showing its board as `view` (days, weeks, months or years), or as a board for null, which needs no line. */
-export function setEmbedView(source: string, view: `${Unit}s` | null): string {
-  if (/^view\s*:/im.test(source)) return view ? source.replace(/^view\s*:.*$/im, `view: ${view}`) : source.replace(/^view\s*:.*(\r?\n|$)/im, "");
-  if (!view) return source;
+/** The `view:` word for a view. */
+export const viewWord = (view: View): ViewWord => (view.mode === "board" ? "board" : view.zoom ? `${view.zoom}s` : "timeline");
+
+/** How an embed block shows its board; undefined when it has no `view:` line, and so shows it as the board itself is set to. */
+export const embedView = (source: string): View | undefined => readView(/^view\s*:(.*)$/im.exec(source)?.[1]);
+
+/** An embed block's text showing its board as `view`. */
+export function setEmbedView(source: string, view: ViewWord): string {
+  if (/^view\s*:/im.test(source)) return source.replace(/^view\s*:.*$/im, `view: ${view}`);
   return source.replace(/\s*$/, "") + `\nview: ${view}` + (source.endsWith("\n") ? "\n" : "");
 }
 

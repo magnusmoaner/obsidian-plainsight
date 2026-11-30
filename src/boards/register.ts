@@ -3,10 +3,9 @@ import { addTagToNote, createBoard, openFile } from "../sidebar/actions";
 import { addListItem } from "../sidebar/core/edits";
 import { NoteIndex } from "../sidebar/core/note-index";
 import { CodeModal, NotePickerModal, TagModal } from "../sidebar/modals";
-import { appendEmbed, embedBlock, embedTarget, embedView, isBoardFrontmatter, replaceBlock, retargetEmbeds, setEmbedView } from "./board";
+import { appendEmbed, embedBlock, embedTarget, embedView, isBoardFrontmatter, replaceBlock, retargetEmbeds, setEmbedView, ViewWord } from "./board";
 import { BOARD_VIEW, BoardPage, keptAsMarkdown, openBoardPage, ownsBoard } from "./page";
 import { BoardHost, BoardView } from "./view";
-import type { Unit } from "./timeline";
 
 /** The board property that names the notes embedding it; the embed block names the board. */
 const EMBEDDED_IN = "embedded-in";
@@ -73,9 +72,9 @@ export function registerBoards(plugin: Plugin, boardsOn: () => boolean, template
   const embedSaveView = (source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
     const note = app.vault.getAbstractFileByPath(ctx.sourcePath);
     if (!(note instanceof TFile)) return undefined;
-    return (zoom: Unit | null) => {
+    return (view: ViewWord) => {
       const at = ctx.getSectionInfo(el);
-      const next = setEmbedView(source, zoom ? (`${zoom}s` as const) : null);
+      const next = setEmbedView(source, view);
       if (!at || next === source) return;
       void app.vault.process(note, (t) => replaceBlock(t, at, source, next)).catch((err: Error) => new Notice(`Couldn't save the view in the note: ${err.message}`));
     };

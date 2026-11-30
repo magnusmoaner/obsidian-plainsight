@@ -48,6 +48,7 @@ import {
   moveCard,
   moveLane,
   parseBoard,
+  readView,
   renameLane,
   setCardStatus,
   settleDoneCard,
@@ -57,6 +58,9 @@ import {
   StaleBoardError,
   toggleCard,
   toggleSubtask,
+  View,
+  viewWord,
+  ViewWord,
 } from "./board";
 
 /** `line`: the card's first line in the board's file. */
@@ -106,8 +110,8 @@ export class BoardView extends MarkdownRenderChild {
   private timeline: TimelineState = { zoom: null, scroll: null };
   /** What the View button says is shown. */
   private viewName: HTMLElement | null = null;
-  /** The timeline's groups as last drawn. */
-  private shownUnit: Unit | null = null;
+  /** No view of its own: shown as the board's `view` property says, and redrawn when that changes. */
+  private follow: boolean;
   /** The format the timeline writes new dates in. */
   private format: TaskFormat = "emoji";
 
@@ -123,14 +127,15 @@ export class BoardView extends MarkdownRenderChild {
     private host?: BoardHost,
     /** Given in a note: show the embed block's own text. */
     private embedCode?: () => void,
-    /** How it's shown first: the embed block's `view:`. */
-    view: { mode: "board" | "timeline"; zoom: Unit | null } = { mode: "board", zoom: null },
-    /** Given in a note: write the view picked under View into the embed block; null for Board. */
-    private saveView?: (zoom: Unit | null) => void
+    /** The embed block's `view:`; none to show the board as its own `view` property says. */
+    view?: View,
+    /** Write the view picked under View: into the embed block in a note, into the board's properties on its own page. */
+    private saveView?: (view: ViewWord) => void
   ) {
     super(containerEl);
-    this.mode = view.mode;
-    this.timeline.zoom = view.zoom;
+    this.follow = !view;
+    this.mode = view?.mode ?? "board";
+    this.timeline.zoom = view?.zoom ?? null;
   }
 
   onload(): void {
@@ -197,9 +202,17 @@ export class BoardView extends MarkdownRenderChild {
       this.target instanceof TFile ? this.target : this.app.metadataCache.getFirstLinkpathDest(this.target, this.sourcePath);
     if (!this.file || !this.app.vault.getAbstractFileByPath(this.file.path)) return this.renderMissing();
     const text = await this.app.vault.cachedRead(this.file);
+    const props = properties(text);
+    if (this.follow) {
+      const view = readView(props.view) ?? { mode: "board", zoom: null };
+      if (view.mode !== this.mode || view.zoom !== this.timeline.zoom) {
+        this.mode = view.mode;
+        this.timeline = { zoom: view.zoom, scroll: null };
+      }
+    }
     if (this.mode === "timeline") this.format = await tasksFormat(this.app);
     this.lines = text.split(/\r?\n/);
-    this.render(parseBoard(text), properties(text));
+    this.render(parseBoard(text), props);
   }
 
   private isTyping(): boolean {
@@ -297,8 +310,7 @@ export class BoardView extends MarkdownRenderChild {
         },
         this.timeline
       );
-      this.shownUnit = unit;
-      this.viewName?.setText(UNIT_NAMES[unit]);
+      this.viewName?.setText(this.timeline.zoom ? UNIT_NAMES[unit] : `${UNIT_NAMES[unit]} (auto)`);
       return;
     }
 
@@ -387,7 +399,7 @@ export class BoardView extends MarkdownRenderChild {
     this.viewSwitch(row);
   }
 
-  /** View: the board, or the timeline by days, weeks, months or years; switched here, for as long as it's shown. */
+  /** View: the board, or the timeline choosing its own period or by days, weeks, months or years. */
   private viewSwitch(parent: HTMLElement): void {
     const button = parent.createEl("button", { cls: "psb-code psb-view", attr: { "aria-label": "Show the board as" } });
     button.createSpan({ text: "View:" });
@@ -399,13 +411,17 @@ export class BoardView extends MarkdownRenderChild {
       const show = (mode: "board" | "timeline", zoom: Unit | null) => {
         this.mode = mode;
         this.timeline = { zoom, scroll: null };
+        // Picked here: shown so now, not as the board's property says until the save below reaches it.
+        this.follow = false;
         void this.refresh();
-        this.saveView?.(zoom);
+        this.saveView?.(viewWord({ mode, zoom }));
       };
-      menu.addItem((i) => i.setTitle("Board").setChecked(this.mode === "board").onClick(() => show("board", null)));
+      const timeline = this.mode === "timeline";
+      menu.addItem((i) => i.setTitle("Board").setChecked(!timeline).onClick(() => show("board", null)));
       menu.addSeparator();
+      menu.addItem((i) => i.setTitle("Auto").setChecked(timeline && !this.timeline.zoom).onClick(() => show("timeline", null)));
       for (const unit of ["day", "week", "month", "year"] as const) {
-        const on = this.mode === "timeline" && this.shownUnit === unit;
+        const on = timeline && this.timeline.zoom === unit;
         menu.addItem((i) => i.setTitle(UNIT_NAMES[unit]).setChecked(on).onClick(() => show("timeline", unit)));
       }
       menu.showAtMouseEvent(evt);

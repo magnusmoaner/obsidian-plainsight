@@ -1,5 +1,6 @@
 import { App, FileView, PaneType, TFile, WorkspaceLeaf } from "obsidian";
 import { hasCommand, KANBAN_NEW_BOARD } from "../sidebar/internals";
+import { setTextProperty } from "../sidebar/core/edits";
 import { BoardHost, BoardView } from "./view";
 
 export const BOARD_VIEW = "plainsight-board";
@@ -84,7 +85,12 @@ export class BoardPage extends FileView {
       return;
     }
     this.contentEl.addClass("psb-page");
-    this.board = this.addChild(new BoardView(this.app, this.contentEl.createDiv(), file, file.path, this.openBoard, this.host));
+    // The view picked here is the board's own, in its properties; Board, the default, needs none.
+    const saveView = (view: string) =>
+      void this.app.vault.process(file, (t) => setTextProperty(t, "view", view === "board" ? "" : view) ?? t);
+    this.board = this.addChild(
+      new BoardView(this.app, this.contentEl.createDiv(), file, file.path, this.openBoard, this.host, undefined, undefined, saveView)
+    );
   }
 
   async onUnloadFile(): Promise<void> {
