@@ -175,7 +175,9 @@ board: [[Kitchen renovation board]]
 ```
 ````
 
-Add `view: timeline` to show it on a timeline instead (or run **Embed existing board as a timeline**), grouped by whichever suits the board's dates; or `view: days`, `view: weeks`, `view: months` or `view: years` to group it so. One note can hold the same board twice, as a board and as a timeline. Picking another view under **View** writes it into the block, so the note opens that way next time.
+Add `view: timeline` to show it on a timeline instead (or run **Embed existing board as a timeline**), grouped by whichever suits the board's dates; or `view: days`, `view: weeks`, `view: months` or `view: years` to group it so. `view: board` shows it as a board. One note can hold the same board twice, as a board and as a timeline. Picking another view under **View** writes it into the block, so the note opens that way next time.
+
+A board has its own view too: picking one under **View** on the board's own page keeps it in the board's `view` property. An embed without a `view:` line shows the board that way; one with a line shows it as the line says.
 
 ````markdown
 ```plainsight-board
