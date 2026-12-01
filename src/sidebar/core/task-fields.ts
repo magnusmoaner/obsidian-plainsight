@@ -252,3 +252,35 @@ export function addTaskTag(text: string, tag: string): string {
   const before = text.slice(0, first ? first.from : text.length).trimEnd();
   return `${before ? `${before} ` : ""}#${tag}${text.slice(before.length)}`;
 }
+
+/** A task's text taken apart, to edit its words alone: badge tags before them, the words, and the fields and tags after. */
+export interface FieldsApart {
+  lead: string;
+  words: string;
+  tail: string;
+}
+
+/** Take `text` apart into what a note shows as text and what it shows as badges. */
+export function fieldsApart(text: string): FieldsApart {
+  let lead = "";
+  let words = "";
+  const tail: string[] = [];
+  let at = 0;
+  for (const s of taskFields(text).hidden) {
+    words += text.slice(at, s.from);
+    if (s.from === 0) lead = text.slice(s.from, s.to).trim();
+    else tail.push(text.slice(s.from, s.to).trim());
+    at = s.to;
+  }
+  return { lead, words: (words + text.slice(at)).trim(), tail: tail.join(" ") };
+}
+
+/** Put text taken apart back together around edited `words`. A field typed among them replaces the one of its kind. */
+export function fieldsTogether(apart: FieldsApart, words: string): string {
+  const typed = new Set(pieces(words).filter(isField).map((p) => p.kind));
+  const tail = pieces(apart.tail)
+    .filter((p) => !(isField(p) && typed.has(p.kind)))
+    .map((p) => apart.tail.slice(p.from, p.to))
+    .join(" ");
+  return [apart.lead, words.trim(), tail].filter(Boolean).join(" ");
+}

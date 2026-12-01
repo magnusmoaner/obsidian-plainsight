@@ -6,7 +6,7 @@ import { dragCopy, draggedTask, moveTaskOut, setDraggedTask } from "../drag";
 import { taskAsCard } from "../sidebar/core/task-move";
 import { matchTaskLine } from "../sidebar/core/tasks";
 import { dragAction, startBoardDrag, tasksEditLine, tasksFormat, tasksToggle } from "../sidebar/internals";
-import { TaskFormat } from "../sidebar/core/task-fields";
+import { TaskFormat, fieldsApart, fieldsTogether } from "../sidebar/core/task-fields";
 import { CardDrag, renderTimeline, TimelineState } from "./timeline-view";
 import { Unit } from "./timeline";
 import { CodeModal } from "../sidebar/modals";
@@ -665,19 +665,25 @@ export class BoardView extends MarkdownRenderChild {
     return area;
   }
 
+  /** Edits the card's words; its fields and badge tags stay out of the way, as on a task line, and are kept. */
   private editCardInput(content: HTMLElement, text: string, ref: CardRef): void {
     if (content.querySelector(".psb-input")) return;
     for (const child of Array.from(content.children)) (child as HTMLElement).hide();
+    const [first, ...rest] = text.split("\n");
+    const apart = fieldsApart(first);
     let closed = false;
-    const close = (value: string | null) => {
+    const close = (edited: string | null) => {
       if (closed) return;
       closed = true;
       area.remove();
       for (const child of Array.from(content.children)) (child as HTMLElement).show();
-      if (value !== null && value.trim() && value.trim() !== text.trim()) void this.write((t) => editCard(t, ref, value));
+      const [words, ...lines] = (edited ?? "").split("\n");
+      // No words left: nothing to save, as with an empty box before.
+      const value = edited !== null && words.trim() ? [fieldsTogether(apart, words), ...lines].join("\n") : null;
+      if (value !== null && value.trim() !== text.trim()) void this.write((t) => editCard(t, ref, value));
       this.doneTyping();
     };
-    const area = this.cardInput(content, text, (v) => close(v), close);
+    const area = this.cardInput(content, [apart.words, ...rest].join("\n"), (v) => close(v), close);
   }
 
   /** Stays open after Enter, so several cards can be added in a row. */

@@ -262,10 +262,13 @@ export function statusChange(
   const line = state.doc.lineAt(pos);
   const status = /^\s*(?:[-*+]|\d+[.)]) \[(.)\]/.exec(line.text)?.[1];
   if (status === undefined || status === next) return null;
+  const withStatus = (t: string, c: string) => t.replace(/^(\s*(?:[-*+]|\d+[.)]) \[).(\])/, `$1${c}$2`);
   let text = line.text;
+  // Tasks ticks only an open task done (a cancelled one it opens), so make it open first.
+  if (next === "x" && status !== " ") text = withStatus(text, " ");
   if (next === "x" || /[xX]/.test(status)) text = toggle(text) ?? text;
   // After ticking done, a repeating task's line may now be its next round: leave it to Tasks.
-  if (next !== "x") text = text.replace(/^(\s*(?:[-*+]|\d+[.)]) \[).(\])/, `$1${next}$2`);
+  if (next !== "x") text = withStatus(text, next);
   return text === line.text ? null : { from: line.from, to: line.to, insert: text };
 }
 export const taskBadgeServices = Facet.define<TaskBadgeServices, TaskBadgeServices | null>({
