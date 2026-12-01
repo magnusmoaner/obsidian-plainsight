@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { wysiwyg } from "../editor/extension";
 import { deleteTaskChange, hiddenFields, statusChange, tasksIn } from "../editor/tasks";
-import { toggleTaskLine } from "../sidebar/core/tasks";
 
 const doc = "- [ ] Buy milk ⏫ 📅 2026-11-20\n- [ ] Next";
 const make = (text = doc) => EditorState.create({ doc: text, extensions: [wysiwyg()] });
@@ -123,7 +122,9 @@ describe("task fields in the editor", () => {
   test("a task's status changes in one step, done and back through the toggle", () => {
     const set = (line: string, next: string) => {
       const s = make(line);
-      const c = statusChange(s, 0, next, (l) => toggleTaskLine(l)?.replace("[x] Pay", "[x] Pay ✅") ?? null);
+      // Like the Tasks plugin's toggle: open → done with its date, done → open, cancelled → open.
+      const tasksToggle = (l: string) => (/\[ \]/.test(l) ? l.replace("[ ] Pay", "[x] Pay ✅") : l.replace(/\[.\]/, "[ ]"));
+      const c = statusChange(s, 0, next, tasksToggle);
       return c ? c.insert : line;
     };
     expect(set("- [ ] Pay", "/")).toBe("- [/] Pay");
@@ -132,6 +133,8 @@ describe("task fields in the editor", () => {
     expect(set("- [ ] Pay", "x")).toBe("- [x] Pay ✅");
     expect(set("- [x] Pay", " ")).toBe("- [ ] Pay");
     expect(set("- [x] Pay", "-")).toBe("- [-] Pay");
+    expect(set("- [-] Pay", "x")).toBe("- [x] Pay ✅");
+    expect(set("- [/] Pay", "x")).toBe("- [x] Pay ✅");
     expect(set("  - [ ] Pay", "-")).toBe("  - [-] Pay");
   });
 });

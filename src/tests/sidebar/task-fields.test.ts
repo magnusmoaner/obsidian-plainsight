@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addTaskTag, setTaskField, taskFields } from "../../sidebar/core/task-fields";
+import { addTaskTag, setTaskField, taskFields, fieldsApart, fieldsTogether } from "../../sidebar/core/task-fields";
 
 /** The text with the hidden spans taken out: what a note shows. */
 const shown = (text: string, cursor?: number) => {
@@ -179,5 +179,30 @@ describe("Plainlist's fields", () => {
 
   test("someday isn't a date, so it stays text", () => {
     expect(taskFields("Learn Italian [date:: someday]").details.due).toBeNull();
+  });
+});
+
+describe("editing a task's words alone", () => {
+  const edit = (text: string, words: (w: string) => string) => {
+    const apart = fieldsApart(text);
+    return fieldsTogether(apart, words(apart.words));
+  };
+
+  test("the words come apart from the fields and badge tags", () => {
+    expect(fieldsApart("#home Paint the fence ⏫ 📅 2026-11-20 #diy")).toEqual({
+      lead: "#home",
+      words: "Paint the fence",
+      tail: "⏫ 📅 2026-11-20 #diy",
+    });
+    expect(fieldsApart("Call #mom about it")).toEqual({ lead: "", words: "Call #mom about it", tail: "" });
+  });
+
+  test("edited words go back between them", () => {
+    expect(edit("#home Paint the fence ⏫ 📅 2026-11-20", () => "Paint the gate")).toBe("#home Paint the gate ⏫ 📅 2026-11-20");
+    expect(edit("Paint", () => "Paint the gate")).toBe("Paint the gate");
+  });
+
+  test("a field typed among the words replaces the one of its kind", () => {
+    expect(edit("Paint 📅 2026-11-20 ⏫", (w) => `${w} 📅 2026-12-01`)).toBe("Paint 📅 2026-12-01 ⏫");
   });
 });
