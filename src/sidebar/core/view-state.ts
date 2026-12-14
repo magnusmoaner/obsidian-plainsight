@@ -29,8 +29,8 @@ export interface ViewState {
   attachmentGroupBy: AttachmentGrouping;
 }
 
-/** What the column divider allows. At the minimum, the action row's three
- * 40px buttons (Note, Search, ⋯) still fit. */
+/** What the column divider allows. At the minimum, the action row's
+ * buttons still fit on two rows. */
 export const NAV_WIDTH = { min: 152, max: 360 };
 
 export const DEFAULT_VIEW_STATE: ViewState = {
