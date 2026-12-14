@@ -2280,6 +2280,34 @@
   outline-offset: -2px;
 }
 
+/* The card or task a dropped tag would be added to. */
+.ps-card.is-drop-target,
+.ps-task.is-drop-target,
+.psb-card.is-drop-target {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+/* Where a dragged tag would land in a note: between two words, or on a task. */
+.ps-tag-drop-caret {
+  position: relative;
+  /* The pointer is often right on it: the drop is the text's. */
+  pointer-events: none;
+}
+.ps-tag-drop-caret::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 0;
+  width: 2px;
+  height: 1.2em;
+  background: var(--interactive-accent);
+}
+.cm-line.ps-tag-drop-task {
+  outline: 2px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+}
+
 /* Where a dragged task would land in a note: a line across it, between two lines of text. */
 .cm-line.ps-task-drop-above {
   box-shadow: 0 -2px 0 var(--interactive-accent);

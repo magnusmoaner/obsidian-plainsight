@@ -7,6 +7,7 @@ import {
   normalizePath,
   Notice,
   setIcon,
+  Setting,
   TAbstractFile,
   TFile,
 } from "obsidian";
@@ -304,6 +305,59 @@ export class TagModal extends Modal {
     }, submit);
     d.cta.disabled = true;
     new ListSuggest(this.app, input, () => this.existing);
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}
+
+/** Rename a tag, or put it under another: its whole path is edited, so either can be done. */
+export class RenameTagModal extends Modal {
+  constructor(
+    app: App,
+    private options: {
+      tag: string;
+      /** The name to start from: the tag's own, or where it's about to be moved. */
+      value: string;
+      cta: string;
+      /** What is changed: "In 12 notes, with the 2 tags under it." */
+      scope: string;
+      /** Whether a tag called this exists and isn't part of the one being renamed. */
+      taken: (tag: string) => boolean;
+    },
+    private onSubmit: (tag: string) => void
+  ) {
+    super(app);
+  }
+
+  onOpen(): void {
+    const { tag, scope, taken, cta } = this.options;
+    let value = this.options.value;
+    const submit = () => {
+      const next = normalizeTag(value);
+      if (!next) return void d.error.setText("Use letters, digits, - _ or / (no spaces), not only digits.");
+      this.close();
+      if (next !== tag) this.onSubmit(next);
+    };
+    const d = dialog(this, `${cta} #${tag}`, cta, submit);
+    d.body.createDiv({ cls: "ps-dialog-subtitle", text: scope });
+    const note = createDiv({ cls: "ps-dialog-subtitle" });
+    const check = () => {
+      const next = normalizeTag(value);
+      d.cta.disabled = !value.trim();
+      note.setText(
+        next && taken(next)
+          ? `#${next} exists already. The two become one, and that can't be undone.`
+          : "Use / to put it under another tag, like home/garden."
+      );
+    };
+    dialogInput(d, { placeholder: "Tag", value, select: true }, (v) => {
+      value = v;
+      check();
+    }, submit);
+    d.body.appendChild(note);
+    check();
   }
 
   onClose(): void {
@@ -666,5 +720,27 @@ export class LinkModal extends Modal {
 
   onClose(): void {
     this.contentEl.empty();
+  }
+}
+
+/** A question before something that can't be undone; its button says Delete. */
+export class ConfirmModal extends Modal {
+  constructor(app: App, private question: string, private onYes: () => void) {
+    super(app);
+  }
+
+  onOpen(): void {
+    this.contentEl.createEl("p", { text: this.question });
+    new Setting(this.contentEl)
+      .addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
+      .addButton((b) =>
+        b
+          .setButtonText("Delete")
+          .setWarning()
+          .onClick(() => {
+            this.close();
+            this.onYes();
+          })
+      );
   }
 }

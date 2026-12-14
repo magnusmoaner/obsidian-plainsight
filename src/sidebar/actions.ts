@@ -1,7 +1,8 @@
-import { App, moment, Notice, normalizePath, PaneType, TFile, WorkspaceLeaf } from "obsidian";
+import { App, getAllTags, moment, Notice, normalizePath, PaneType, parseFrontMatterTags, TFile, WorkspaceLeaf } from "obsidian";
 import { applyTemplate } from "./core/format";
 import { addTag, appendLine, markAsBoard } from "./core/edits";
 import { setPinned } from "./core/pin";
+import { movedTag, retag } from "./core/tag-edits";
 import { sinkDoneTask } from "./core/task-move";
 import { matchTaskLine, taskTextColumn, toggleTaskLine } from "./core/tasks";
 import { TaskItem } from "./core/types";
@@ -134,6 +135,43 @@ export async function addTagToNote(app: App, file: TFile, tag: string): Promise<
     return next;
   });
   return !refused;
+}
+
+/** Every note in the vault with `tag` or a tag under it. */
+export function notesTagged(app: App, tag: string): TFile[] {
+  return app.vault.getMarkdownFiles().filter((file) => {
+    const cache = app.metadataCache.getFileCache(file);
+    return !!cache && !!getAllTags(cache)?.some((t) => movedTag(t.slice(1), tag, "") !== null);
+  });
+}
+
+/**
+ * Rename a tag in every note, or delete it (`to` null), with the tags under
+ * it: in the text where Obsidian says the tags are, and in the tags
+ * property. A note it can't change safely is left as it was. Returns how
+ * many notes changed, and the ones that didn't.
+ */
+export async function retagNotes(app: App, from: string, to: string | null): Promise<{ changed: number; left: TFile[] }> {
+  let changed = 0;
+  const left: TFile[] = [];
+  for (const file of notesTagged(app, from)) {
+    let done = false;
+    try {
+      await app.vault.process(file, (data) => {
+        const cache = app.metadataCache.getFileCache(file);
+        const spans = (cache?.tags ?? []).map(({ tag, position }) => ({ tag, start: position.start.offset, end: position.end.offset }));
+        const inProperty = !!parseFrontMatterTags(cache?.frontmatter)?.some((t) => movedTag(t.replace(/^#/, ""), from, "") !== null);
+        const next = retag(data, spans, inProperty, from, to);
+        done = next !== null;
+        return next ?? data;
+      });
+    } catch {
+      done = false;
+    }
+    if (done) changed++;
+    else left.push(file);
+  }
+  return { changed, left };
 }
 
 function availablePath(app: App, folder: string, base: string, ext = "md"): string {

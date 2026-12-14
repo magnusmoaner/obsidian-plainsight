@@ -347,6 +347,7 @@ export function placePopover(
  */
 interface Draggable {
   type?: string;
+  title?: string;
   file?: TAbstractFile;
   files?: TAbstractFile[];
 }
@@ -416,6 +417,29 @@ type Ghost = Parameters<typeof startOwnDrag>[4];
 
 /** Start dragging a task: like startFileDrag, for something that isn't a file. */
 export const startTaskDrag = (app: App, evt: DragEvent, title: string, ghost: Ghost): boolean => startOwnDrag(app, evt, TASK_DRAG, title, ghost);
+
+/** What Obsidian's drag manager is told a dragged tag is; its title is the tag, "#" included. */
+const TAG_DRAG = "plainsight-tag";
+
+/** Start dragging a tag (without "#"): like startTaskDrag. */
+export const startTagDrag = (app: App, evt: DragEvent, tag: string, ghost: Ghost): boolean => startOwnDrag(app, evt, TAG_DRAG, `#${tag}`, ghost);
+
+/** The tag being dragged, without "#"; null for anything else. */
+export function draggedTag(app: App): string | null {
+  const dragged = (dragManager(app) as { draggable?: Draggable | null } | null)?.draggable;
+  return dragged?.type === TAG_DRAG && dragged.title ? dragged.title.slice(1) : null;
+}
+
+/** Let `el` take a dropped tag, unless it `has` it already (lower-cased tags, without "#"). */
+export function onTagDropped(app: App, el: HTMLElement, has: () => string[], drop: (tag: string) => void): void {
+  dragManager(app)?.handleDrop(el, (_evt, _draggable, over) => {
+    const tag = draggedTag(app);
+    if (!tag) return null;
+    if (has().some((t) => t.toLowerCase() === tag.toLowerCase())) return { action: `Has #${tag} already`, dropEffect: "none" };
+    if (!over) drop(tag);
+    return { action: `Add #${tag}`, dropEffect: "copy", hoverEl: el, hoverClass: "is-drop-target" };
+  });
+}
 
 /** Start dragging a board's card or list. Only its own board takes it. */
 export const startBoardDrag = (app: App, evt: DragEvent, ghost: Ghost): boolean => startOwnDrag(app, evt, "plainsight-board-item", "", ghost);

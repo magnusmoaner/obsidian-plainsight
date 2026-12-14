@@ -60,14 +60,19 @@ Each card shows the title, the first useful line of text, task progress (`3/6`),
 
 Right-click a card to open it in a new tab or to the right, pin or unpin it, rename or delete it, plus whatever other plugins add (such as *Move file to…*). Right-click a folder for New note, New folder, Rename and Delete.
 
+Right-click a tag to rename it, move it under another tag (or to the top level), or delete it. That changes every note that has it, and the tags under it follow; you're told how many notes first, as it can't be undone. Deleting leaves the notes, and a tag inside a sentence stays as a plain word. Tags in code are left alone. Saved filters follow a renamed tag.
+
 ### Drag and drop
 
-Cards, folders and tasks can be dragged, and so can a task line in a note. A copy of what you're dragging follows the pointer, with a line beside the pointer saying what a drop would do.
+Cards, folders, tags and tasks can be dragged, and so can a task line in a note. A copy of what you're dragging follows the pointer, with a line beside the pointer saying what a drop would do.
 
 | Drag | Onto | What happens |
 | --- | --- | --- |
 | A card: a note, board, daily note, template or attachment | A folder in the left column | It moves there. Links to it are updated |
 | A note's card | A tag in the left column | The note gets that tag |
+| A tag in the left column | A note's or board's card | The note or board gets that tag, in its properties |
+| A tag in the left column | A task in the Tasks list, or a card on an open board | The task gets that tag |
+| A tag in the left column | An open note you're editing | The tag is written where you drop it, between two words (a mark shows where). On a task line it goes with the task's other tags. Not in code, tables or callouts |
 | A note's card | **Templates** | It moves into the templates folder |
 | A folder | Another folder, or the **Folders** heading | It moves inside that folder, or to the top level |
 | A card or a folder | An open note, a tab or File explorer | What Obsidian does with a file dragged from File explorer: a link in the note, the file opened in the tab, a move in File explorer |
@@ -224,7 +229,7 @@ To set one, open **Settings → Hotkeys** and search for *Plainsight*, or click 
 ## How Plainsight treats your notes
 
 - **Markdown stays the source of truth.** No database and no separate copy. Everything shown comes from your files.
-- **Edits are as small as possible.** Pinning edits one property line. Adding a tag edits only the `tags` property, keeping its existing formatting. Ticking a task changes one line, and only if that line is still the task that was shown. Nothing is ever re-saved through a YAML serializer that could drop comments or reformat the file.
+- **Edits are as small as possible.** Pinning edits one property line. Adding a tag edits only the `tags` property, keeping its existing formatting. Renaming or deleting one changes the tag where it's written and nothing around it. Ticking a task changes one line, and only if that line is still the task that was shown. Nothing is ever re-saved through a YAML serializer that could drop comments or reformat the file.
 - **If an edit can't be made safely, nothing is written.** For example, adding a tag to a `tags` property written in a format Plainsight doesn't recognise. You get a message explaining why instead.
 - **Boards are edited line by line.** Moving a card moves its lines; nothing else in the file is rewritten, so the archive and settings block of a Kanban board stay as they were. An edit on a card that changed underneath is refused, not guessed.
 - **Canvases are never written to.** They're JSON, and Plainsight's edits are line-based.

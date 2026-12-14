@@ -31,6 +31,7 @@ import { listMinWidth, parseSettings, serializeSettings } from "./settings-data"
 import { NoteIndex } from "./sidebar/core/note-index";
 import { legacyViewState } from "./sidebar/core/view-state";
 import { cursorTracker } from "./sidebar/cursor";
+import { tagDrop } from "./sidebar/tag-drop";
 import { taskDrop } from "./sidebar/task-drop";
 import { sinkDoneTasks } from "./sidebar/done-tasks";
 import { Indexer } from "./sidebar/indexer";
@@ -95,6 +96,7 @@ export default class WysiwygPlugin extends Plugin {
     this.registerEditorExtension(this.extensions);
     // Always on, like the sidebar: a task dragged from the Tasks list can be dropped into any open note.
     this.registerEditorExtension(taskDrop(this.app, () => this.settings.boards));
+    this.registerEditorExtension(tagDrop(this.app));
     this.registerEditorExtension(sinkDoneTasks(this.app, () => this.settings.tasks && this.settings.noteDoneTasks === "bottom"));
     this.addSettingTab(new WysiwygSettingTab(this.app, this));
     this.editLinkInDialog();
