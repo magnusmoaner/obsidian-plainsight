@@ -321,8 +321,6 @@ export class SidebarView extends ItemView implements HoverParent {
     // needs no background of its own (a translucent window has none to copy).
     this.placesEl = root.createDiv("ps-places");
     this.actionsEl = this.placesEl.createDiv("ps-nav-actions");
-    this.actionsObserver = new ResizeObserver(() => this.fitActions());
-    this.actionsObserver.observe(this.actionsEl);
     this.navEl = this.placesEl.createDiv("ps-nav");
     const divider = root.createDiv("ps-divider");
     const list = root.createDiv("ps-list");
@@ -380,7 +378,6 @@ export class SidebarView extends ItemView implements HoverParent {
 
   async onClose(): Promise<void> {
     this.resizeObserver?.disconnect();
-    this.actionsObserver?.disconnect();
     if (this.fitFrame !== null) window.cancelAnimationFrame(this.fitFrame);
     this.unsubscribe?.();
     this.unsubscribeBookmarks?.();
@@ -776,14 +773,11 @@ export class SidebarView extends ItemView implements HoverParent {
 
     // Evernote-style action row: the Note pill, then round icon buttons. The
     // row and each round button can be turned off in settings; a round
-    // button that's off moves into the ⋯ menu.
-    const show = (on: boolean) => s.showActionRow && on;
-    const showSearchButton = show(s.showSearchButton);
-    const showNewFolderButton = show(s.showNewFolderButton);
-    const showNewTaskButton = s.tasks && show(s.showNewTaskButton);
-    const actions = s.showActionRow ? this.actionsEl : createDiv();
+    // button that's off moves into the ⋯ menu. The row is two groups, and on
+    // a narrow column the second wraps under the first (styles.css).
     if (s.showActionRow) {
-      const newNote = actions.createDiv("ps-new-note");
+      const main = this.actionsEl.createDiv("ps-action-group is-main");
+      const newNote = main.createDiv("ps-new-note");
       setIcon(newNote.createSpan("ps-nav-icon"), "file-plus-2");
       newNote.createSpan({ text: "Note" });
       newNote.addEventListener("click", () => void createNote(this.app, this.currentFolder()));
@@ -794,38 +788,28 @@ export class SidebarView extends ItemView implements HoverParent {
           menu.showAtMouseEvent(evt);
         });
       }
+      if (s.showSearchButton) {
+        this.roundButton(main, "search", "Search everywhere", () => this.openSearch()).addClass("is-accent");
+      }
+      const others = this.actionsEl.createDiv("ps-action-group");
+      // The Daily note button needs the Daily notes core plugin.
+      if (dailyPlugin && s.showDailyNoteButton) this.roundButton(others, "calendar-plus", "Daily note", () => this.openToday());
+      if (s.showNewFolderButton) this.roundButton(others, "folder-plus", "New folder", () => this.newNotebook(isAttachmentFolder));
+      if (s.tasks && s.showNewTaskButton) this.roundButton(others, "list-checks", "New task", () => void this.newTask());
+      if (s.showMoreButton) this.roundButton(others, "more-horizontal", "More", (evt) =>
+        this.moreMenu(
+          evt,
+          tagRows(this.partition().notes).map((t) => t.path),
+          {
+            search: !s.showSearchButton,
+            daily: dailyPlugin && !s.showDailyNoteButton,
+            folder: !s.showNewFolderButton,
+            task: s.tasks && !s.showNewTaskButton,
+          },
+          isAttachmentFolder
+        )
+      );
     }
-    if (showSearchButton) {
-      this.roundButton(actions, "search", "Search everywhere", () => this.openSearch()).addClass("is-accent");
-    }
-    // Optional: on a narrow column these give way, and the ⋯ menu offers them.
-    // The Daily note button needs the Daily notes core plugin.
-    const today = dailyPlugin && show(s.showDailyNoteButton)
-      ? this.roundButton(actions, "calendar-plus", "Daily note", () => this.openToday())
-      : null;
-    today?.addClass("is-daily");
-    const newFolder = showNewFolderButton
-      ? this.roundButton(actions, "folder-plus", "New folder", () => this.newNotebook(isAttachmentFolder))
-      : null;
-    const newTask = showNewTaskButton
-      ? this.roundButton(actions, "list-checks", "New task", () => void this.newTask())
-      : null;
-    newFolder?.addClass("is-folder");
-    newTask?.addClass("is-task");
-    this.fitActions();
-    if (show(s.showMoreButton)) this.roundButton(actions, "more-horizontal", "More", (evt) =>
-      this.moreMenu(
-        evt,
-        tagRows(this.partition().notes).map((t) => t.path),
-        {
-          search: !showSearchButton,
-          daily: dailyPlugin && (!today || today.offsetParent === null),
-          folder: !newFolder || newFolder.offsetParent === null,
-          task: s.tasks && (!newTask || newTask.offsetParent === null),
-        },
-        isAttachmentFolder
-      )
-    );
 
     // Bookmarks and filters (saved searches) share one section, the filters last.
     const marks = bookmarks ?? [];
@@ -892,28 +876,6 @@ export class SidebarView extends ItemView implements HoverParent {
     return slot;
   }
 
-  /**
-   * On a narrow column the optional round buttons give way one at a time,
-   * New folder, then New task, then Daily note, for as long as the Note
-   * pill's label is cut short. Once the column is so narrow the label is
-   * hidden (styles.css), they all have. The ⋯ menu offers what gave way, and
-   * the + on Folders, Tasks and Daily notes does each too.
-   */
-  private fitActions(): void {
-    const row = this.actionsEl;
-    const label = row.querySelector<HTMLElement>(".ps-new-note > span:last-child");
-    const optional = [".is-folder", ".is-task", ".is-daily"]
-      .map((sel) => row.querySelector<HTMLElement>(sel))
-      .filter((b): b is HTMLElement => b !== null);
-    for (const b of optional) b.removeClass("is-given-way");
-    if (!label || !row.isShown()) return;
-    const cut = () => !label.isShown() || label.scrollWidth > label.clientWidth;
-    for (const b of optional) {
-      if (!cut()) break;
-      b.addClass("is-given-way");
-    }
-  }
-
   private roundButton(
     parent: HTMLElement,
     icon: string,
@@ -965,8 +927,7 @@ export class SidebarView extends ItemView implements HoverParent {
   ): void {
     const menu = new Menu();
     const folder = this.currentFolder();
-    // Round buttons that aren't in the row: turned off in settings, or
-    // (Daily note, New folder, New task) given way on a narrow column.
+    // Round buttons turned off in settings.
     if (hidden.search) {
       menu.addItem((i) => i.setTitle("Search everywhere…").setIcon("search").onClick(() => this.openSearch()));
     }
@@ -1883,7 +1844,6 @@ export class SidebarView extends ItemView implements HoverParent {
 
   private fitFrame: number | null = null;
   private resizeObserver: ResizeObserver | null = null;
-  private actionsObserver: ResizeObserver | null = null;
   private lastBodyWidth = 0;
 
   /** Fit newly rendered cards' tag rows on the next frame, once per batch. */

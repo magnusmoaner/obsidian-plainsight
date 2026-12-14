@@ -214,31 +214,49 @@
 }
 
 /* Nav */
-/* Action row: the Note pill grows, the round icon buttons keep their size.
-   It stays put above the places column, which scrolls on its own. */
+/* Action row: Note and Search, then the other buttons, which wrap as a group
+   to a second row when they don't all fit on one. It stays put above the
+   places column, which scrolls on its own. */
 .ps-nav-actions {
   --ps-button: 40px;
   flex: 0 0 auto;
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 10px 10px 12px;
 }
-.ps-nav-actions:empty {
+.ps-nav-actions:empty,
+.ps-action-group:empty {
   display: none;
+}
+.ps-action-group {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+}
+/* On one row the Note pill takes the spare width and the others stay round;
+   on a row of their own, the others share it. */
+.ps-action-group.is-main {
+  flex-grow: 999;
 }
 .ps-round-button {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: var(--ps-button);
   height: var(--ps-button);
-  border-radius: 50%;
+  border-radius: 999px;
   /* The plain border colour vanishes on the grey sidebar; this one shows. */
   border: 1px solid var(--background-modifier-border-hover);
   color: var(--text-muted);
   cursor: pointer;
+}
+.ps-action-group:not(.is-main) > .ps-round-button {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .ps-round-button svg {
   width: 20px;
@@ -1578,28 +1596,13 @@
   font-size: var(--font-ui-small);
 }
 
-/* The action row as the places column narrows. Buttons stay 40px; the
-   optional ones give way one at a time while the Note pill is squeezed
-   (fitActions in view.ts), then the pill drops its label. */
-.ps-nav-actions .is-given-way {
-  display: none;
-}
-@container ps-nav (max-width: 295px) {
-  .ps-new-note {
-    padding: 8px 12px;
-  }
-}
+/* Under 198px four 40px buttons no longer fit side by side: they get narrower,
+   and a little lower too, so they stay close to round. */
 @container ps-nav (max-width: 197px) {
-  .ps-new-note {
-    flex: 0 0 var(--ps-button);
-    padding: 0;
-    justify-content: center;
-  }
-  .ps-new-note > span:last-child {
-    display: none;
+  .ps-nav-actions {
+    --ps-button: 34px;
   }
 }
-
 
 /* ---- Boards: a board drawn in a note (embed) or on its own page ---- */
 .psb-board {
