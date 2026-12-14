@@ -22,9 +22,9 @@ const same = (value: string, tag: string) =>
   unquote(value).replace(/^#/, "").toLowerCase() === tag.toLowerCase();
 
 /** A list item we can compare safely: plain, or fully quoted — no comment. */
-const SAFE_ITEM = /^(?:"[^"]*"|'[^']*'|[^#"'[\]{},][^#"'[\]{}]*?)\s*$/;
-const ITEM = /^(\s*)-\s+(.*)$/;
-const BLANK_OR_COMMENT = /^\s*(#.*)?$/;
+export const SAFE_ITEM = /^(?:"[^"]*"|'[^']*'|[^#"'[\]{},][^#"'[\]{}]*?)\s*$/;
+export const ITEM = /^(\s*)-\s+(.*)$/;
+export const BLANK_OR_COMMENT = /^\s*(#.*)?$/;
 
 /**
  * Add `tag` to the note's tags property by editing only its lines, in the

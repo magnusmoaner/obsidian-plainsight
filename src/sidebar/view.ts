@@ -60,6 +60,8 @@ import { openBoardPage } from "../boards/page";
 import { extractSnippet } from "./core/snippet";
 import { dragCopy, draggedTask, moveTaskOut, overBoard, setDraggedTask, taskCardCopy } from "../drag";
 import { movedPath } from "./core/edits";
+import { movedTag, retagQuery } from "./core/tag-edits";
+import { addTaskTag } from "./core/task-fields";
 import { appendTask } from "./core/task-move";
 import { cardTitle, taskDetails } from "./core/task-details";
 import { listChips, listGrouping, listSorts } from "../settings-data";
@@ -79,7 +81,9 @@ import {
   createNote,
   createTaskListBoard,
   editTaskLine,
+  notesTagged,
   openFile,
+  retagNotes,
   toggleTask,
   togglePin,
   withTaskStatus,
@@ -87,8 +91,10 @@ import {
 } from "./actions";
 import {
   canHoldTasks,
+  ConfirmModal,
   NotebookModal,
   RenameModal,
+  RenameTagModal,
   NotePickerModal,
   PickerModal,
   NameModal,
@@ -109,8 +115,10 @@ import {
   hasTasksPlugin,
   KANBAN_NEW_BOARD,
   onFilesDropped,
+  onTagDropped,
   onTaskDropped,
   startFileDrag,
+  startTagDrag,
   startTaskDrag,
   newKanbanBoard,
   readBookmarks,
@@ -1208,25 +1216,131 @@ export class SidebarView extends ItemView implements HoverParent {
   /** Let a tag row take notes dropped on it: they get the tag. */
   private dropOnTag(el: HTMLElement, tag: string): void {
     const notes = (files: TAbstractFile[]) => files.filter((f): f is TFile => f instanceof TFile && f.extension === "md");
-    // The tag as it's written in the vault; rows are keyed by its lower-cased form.
-    const written = () => this.plugin.index.all().flatMap((n) => n.tags).find((t) => t.toLowerCase() === tag) ?? tag;
     onFilesDropped(
       this.app,
       el,
-      (files) => (notes(files).length ? `Add #${written()}` : null),
+      (files) => (notes(files).length ? `Add #${this.writtenTag(tag)}` : null),
       (files) => {
-        const name = written();
-        for (const note of notes(files)) {
-          void addTagToNote(this.app, note, name).then((added) => {
-            new Notice(
-              added
-                ? `Added #${name} to “${note.basename}”.`
-                : `“${note.basename}” has a tags property Plainsight won't edit automatically. Add the tag in the note's Properties instead.`
-            );
-          });
-        }
+        for (const note of notes(files)) this.tagNote(note, this.writtenTag(tag));
       }
     );
+  }
+
+  /** Add a tag dropped on a note's card, or that the card was dropped on. */
+  private tagNote(note: TFile, tag: string): void {
+    void addTagToNote(this.app, note, tag).then((added) => {
+      new Notice(
+        added
+          ? `Added #${tag} to “${note.basename}”.`
+          : `“${note.basename}” has a tags property Plainsight won't edit automatically. Add the tag in the note's Properties instead.`
+      );
+    });
+  }
+
+  /** A tag as it's written in the vault; rows are keyed by its lower-cased form. */
+  private writtenTag(tag: string): string {
+    const tags = this.plugin.index.all().flatMap((n) => n.tags);
+    const own = tags.find((t) => t.toLowerCase() === tag);
+    // A tag that only groups others is written as the start of one of them.
+    return own ?? tags.find((t) => t.toLowerCase().startsWith(`${tag}/`))?.slice(0, tag.length) ?? tag;
+  }
+
+  /** The right-click menu of a tag: rename it, put it under another, or delete it, in every note. */
+  private tagMenu(evt: MouseEvent, tag: string): void {
+    evt.preventDefault();
+    const menu = new Menu();
+    menu.addItem((i) => i.setTitle("Rename…").setIcon("pencil-line").onClick(() => this.renameTag(tag)));
+    menu.addItem((i) => i.setTitle("Move to…").setIcon("folder-tree").onClick(() => this.moveTag(tag)));
+    menu.addSeparator();
+    menu.addItem((i) => i.setTitle("Delete…").setIcon("trash-2").setWarning(true).onClick(() => this.deleteTag(tag)));
+    menu.showAtMouseEvent(evt);
+  }
+
+  /** Every tag in the vault, lower-cased, with those that only group others. */
+  private allTags(): string[] {
+    return tagRows(this.plugin.index.all()).map((t) => t.path);
+  }
+
+  /** What changing a tag would change, in words: "12 notes", and "the 2 tags under it" if it has any. */
+  private tagScope(tag: string): { notes: string; under: string | null } {
+    const n = notesTagged(this.app, tag).length;
+    const under = this.allTags().filter((t) => t.startsWith(`${tag}/`)).length;
+    return { notes: `${n} note${n === 1 ? "" : "s"}`, under: under ? `the ${under === 1 ? "tag" : `${under} tags`} under it` : null };
+  }
+
+  /** Ask for the tag's new name, starting from `value`. */
+  private renameTag(tag: string, value?: string): void {
+    const written = this.writtenTag(tag);
+    const { notes, under } = this.tagScope(tag);
+    new RenameTagModal(
+      this.app,
+      {
+        tag: written,
+        value: value ?? written,
+        cta: value === undefined ? "Rename" : "Move",
+        scope: `In ${notes}${under ? `, with ${under}` : ""}.`,
+        taken: (to) => movedTag(to, tag, "") === null && this.allTags().includes(to.toLowerCase()),
+      },
+      (to) => void this.retag(tag, to)
+    ).open();
+  }
+
+  /** Pick the tag to put this one under, then confirm its new name. */
+  private moveTag(tag: string): void {
+    const cut = tag.lastIndexOf("/");
+    const parent = cut === -1 ? "" : tag.slice(0, cut);
+    const places = ["", ...this.allTags().filter((t) => movedTag(t, tag, "") === null)].filter((t) => t !== parent);
+    new PickerModal(
+      this.app,
+      `Put #${this.writtenTag(tag)} under…`,
+      places,
+      (t) => (t ? `#${this.writtenTag(t)}` : "(top level)"),
+      (to) => {
+        const name = this.writtenTag(tag).slice(cut + 1);
+        this.renameTag(tag, to ? `${this.writtenTag(to)}/${name}` : name);
+      }
+    ).open();
+  }
+
+  private deleteTag(tag: string): void {
+    const { notes, under } = this.tagScope(tag);
+    new ConfirmModal(
+      this.app,
+      `Delete #${this.writtenTag(tag)}${under ? ` and ${under}` : ""} from ${notes}? The notes stay, and a tag inside a sentence stays as a word. This can't be undone.`,
+      () => void this.retag(tag, null)
+    ).open();
+  }
+
+  /** Rename a tag in every note, or delete it (null); what the sidebar remembers about it follows. */
+  private async retag(tag: string, to: string | null): Promise<void> {
+    const written = this.writtenTag(tag);
+    const { changed, left } = await retagNotes(this.app, tag, to);
+    const notes = `${changed} note${changed === 1 ? "" : "s"}`;
+    if (changed) new Notice(to === null ? `Deleted #${written} from ${notes}.` : `#${written} is now #${to} in ${notes}.`);
+    if (left.length) {
+      const names = left.slice(0, 5).map((f) => `“${f.basename}”`).join(", ");
+      new Notice(
+        `#${written} is still in ${names}${left.length > 5 ? ` and ${left.length - 5} more` : ""}: the tags property is written in a way ` +
+          "Plainsight won't edit, or the note was being changed. Change the tag there by hand.",
+        0
+      );
+    }
+    if (!changed) return;
+    const place = this.place.kind === "tag" ? movedTag(this.place.tag, tag, to ?? "") : null;
+    if (to === null) {
+      if (place !== null) this.setPlace({ kind: "notes" });
+      return;
+    }
+    if (place !== null) this.place = { kind: "tag", tag: place.toLowerCase() };
+    const follow = (key: string) => (key.startsWith("tag:") ? movedTag(key.slice(4), tag, to.toLowerCase()) : null);
+    this.plugin.viewState.update({ collapsed: [...new Set(this.plugin.viewState.state.collapsed.map((key) => (follow(key) === null ? key : `tag:${follow(key)}`)))] });
+    const saved = this.plugin.settings.savedSearches;
+    const followed = saved.map((s) => {
+      const at = s.place.kind === "tag" ? movedTag(s.place.tag, tag, to.toLowerCase()) : null;
+      return { ...s, query: retagQuery(s.query, tag, to), place: at === null ? s.place : { kind: "tag" as const, tag: at } };
+    });
+    if (JSON.stringify(followed) !== JSON.stringify(saved)) await this.plugin.updateSettings({ savedSearches: followed });
+    this.queueRender();
   }
 
   /** Indented rows; parents get a chevron that folds their children. */
@@ -1272,7 +1386,11 @@ export class SidebarView extends ItemView implements HoverParent {
       this.draggable(el, folder);
       this.dropInto(el, folder, row.name, row.collapsed ? key : null);
     } else if (place.kind === "tag") {
-      this.dropOnTag(el, place.tag);
+      const { tag } = place;
+      this.dropOnTag(el, tag);
+      el.draggable = true;
+      el.addEventListener("dragstart", (evt) => dragCopy(evt, el, (ghost) => startTagDrag(this.app, evt, this.writtenTag(tag), ghost)));
+      el.addEventListener("contextmenu", (evt) => this.tagMenu(evt, tag));
     }
     if (place.kind === "notebook") {
       el.addEventListener("contextmenu", (evt) => {
@@ -2286,6 +2404,13 @@ export class SidebarView extends ItemView implements HoverParent {
     const card = this.bodyEl.createDiv({ cls: "ps-card", attr: { "data-path": note.path } });
     card.toggleClass("is-active", this.activeFile()?.path === note.path);
     this.draggable(card, note.path);
+    // Notes and boards take a tag; a canvas is JSON, with nowhere to put one.
+    if (note.kind !== "canvas") {
+      onTagDropped(this.app, card, () => note.tags, (tag) => {
+        const file = this.app.vault.getAbstractFileByPath(note.path);
+        if (file instanceof TFile) this.tagNote(file, tag);
+      });
+    }
     const text = card.createDiv("ps-card-text");
 
     const title = text.createDiv("ps-card-title");
@@ -2966,6 +3091,7 @@ export class SidebarView extends ItemView implements HoverParent {
     });
 
     const details = taskDetails(task.text);
+    onTagDropped(this.app, row, () => details.tags, (tag) => this.taskEdits(note.path, task).change((text) => addTaskTag(text, tag)));
     const closed = isClosed(task);
     const body = row.createDiv("ps-task-body");
     body.createDiv({ cls: "ps-task-text", text: details.description || task.text });

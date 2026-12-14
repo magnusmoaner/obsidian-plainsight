@@ -46,7 +46,7 @@ const dropLine = StateField.define<number | null>({
 });
 
 /** Replace the document with `next` as one change, touching only the part that differs. */
-function applyText(view: EditorView, next: string): void {
+export function applyText(view: EditorView, next: string): void {
   const now = view.state.doc.toString();
   let start = 0;
   while (start < now.length && start < next.length && now[start] === next[start]) start++;

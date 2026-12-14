@@ -5,11 +5,11 @@ import { BadgeEdits, STATUSES, badge, taskBadges } from "../sidebar/task-badges"
 import { dragCopy, draggedTask, moveTaskOut, setDraggedTask } from "../drag";
 import { taskAsCard } from "../sidebar/core/task-move";
 import { matchTaskLine } from "../sidebar/core/tasks";
-import { dragAction, startBoardDrag, tasksEditLine, tasksFormat, tasksToggle } from "../sidebar/internals";
-import { TaskFormat, fieldsApart, fieldsTogether } from "../sidebar/core/task-fields";
+import { dragAction, onTagDropped, startBoardDrag, tasksEditLine, tasksFormat, tasksToggle } from "../sidebar/internals";
+import { TaskFormat, addTaskTag, fieldsApart, fieldsTogether } from "../sidebar/core/task-fields";
 import { CardDrag, renderTimeline, TimelineState } from "./timeline-view";
 import { Unit } from "./timeline";
-import { CodeModal } from "../sidebar/modals";
+import { CodeModal, ConfirmModal } from "../sidebar/modals";
 import { CardEditor, openCardEditor } from "./card-editor";
 import { BOARD_SETTINGS_EVENT, boardPages } from "./page";
 import {
@@ -21,14 +21,12 @@ import {
   MarkdownRenderChild,
   MarkdownRenderer,
   Menu,
-  Modal,
   normalizePath,
   Notice,
   PaneType,
   parseFrontMatterTags,
   parseYaml,
   setIcon,
-  Setting,
   TFile,
 } from "obsidian";
 import {
@@ -571,6 +569,7 @@ export class BoardView extends MarkdownRenderChild {
     if (time) badge(foot, "clock", time, `Time ${time}`);
     taskBadges(foot, details, done || card.check === "-", localISODate(), {}, this.cardEdits(card.text, card.check, ref));
     if (!foot.childElementCount) foot.remove();
+    onTagDropped(this.app, el, () => details.tags, (tag) => this.cardEdits(card.text, card.check, ref).change((text) => addTaskTag(text, tag)));
     return el;
   }
 
@@ -965,26 +964,5 @@ function properties(text: string): Record<string, unknown> {
     return data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
   } catch {
     return {};
-  }
-}
-
-class ConfirmModal extends Modal {
-  constructor(app: App, private question: string, private onYes: () => void) {
-    super(app);
-  }
-
-  onOpen(): void {
-    this.contentEl.createEl("p", { text: this.question });
-    new Setting(this.contentEl)
-      .addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
-      .addButton((b) =>
-        b
-          .setButtonText("Delete")
-          .setWarning()
-          .onClick(() => {
-            this.close();
-            this.onYes();
-          })
-      );
   }
 }
